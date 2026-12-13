@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "next dev",
+    "tunnel": "pnpm dlx ngrok start --config ngrok.yml web",
     "dev:webpack": "next dev",
     "build": "next build",
     "build:webpack": "next build",

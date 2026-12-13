@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Canal social direto (Instagram Direct e Messenger)",
+    "subtitle": "Conexão direta OAuth 2.0 via Graph API: discovery de Páginas + IG, token cifrado por sessão, webhooks HMAC SHA-256 (mensagens, ecos, reações, entrega/leitura) e callbacks de App Review",
+    "output": "canal-social-direto.html",
+    "quality_profile": "standard"
+  },
+  "lanes": [
+    { "id": "operador", "label": "Operação" },
+    { "id": "servidor", "label": "Servidor" },
+    { "id": "banco", "label": "Persistência" },
+    { "id": "meta", "label": "Meta Graph API" }
+  ],
+  "mainPath": ["aba", "iniciar", "consentimento", "callback", "sessao", "webhook", "ingestao", "inbox", "resposta", "graphsend"],
+  "nodes": [
+    { "id": "aba", "lane": "operador", "col": 1, "type": "frontend", "label": "Conexões › Redes sociais (RedesSociaisClient) — botão 1 clique + cartões conectados" },
+    { "id": "iniciar", "lane": "servidor", "col": 2, "type": "route", "label": "POST /api/v1/channels/social/direct — emite state HMAC + cookie SameSite=Lax vinculado ao nonce" },
+    { "id": "consentimento", "lane": "meta", "col": 4, "type": "external", "label": "Meta OAuth Dialog (config_id ou escopos pages_messaging / instagram_manage_messages)" },
+    { "id": "callback", "lane": "servidor", "col": 2, "type": "route", "label": "GET /integrations/callback e /api/v1/channels/social/direct/callback — queima nonce e descobre Páginas/IG" },
+    { "id": "sessao", "lane": "banco", "col": 3, "type": "database", "label": "channel_sessions provider meta_social: account_id, token cifrado, fb_user_id e nonces OAuth" },
+    { "id": "webhook", "lane": "servidor", "col": 2, "type": "route", "label": "POST /api/v1/webhooks/meta (e [token]) — verifica X-Hub-Signature-256 em tempo constante" },
+    { "id": "ingestao", "lane": "servidor", "col": 2, "type": "service", "label": "ingestMetaSocialPayload — perfil Graph API, mensagens, ecos manuais, reações e delivery/read" },
+    { "id": "inbox", "lane": "banco", "col": 3, "type": "database", "label": "contacts (social_identity + contact_identities), conversations e messages idempotentes" },
+    { "id": "resposta", "lane": "servidor", "col": 2, "type": "service", "label": "metaSocialAdapter.send — aplica beforeSend, classifica throttle e divide mídia + legenda" },
+    { "id": "graphsend", "lane": "meta", "col": 4, "type": "external", "label": "POST /me/messages na Graph API com Page Access Token da sessão" },
+    { "id": "compliance", "lane": "servidor", "col": 2, "type": "route", "label": "POST /api/v1/webhooks/meta/deauthorize e data-deletion — signed_request HMAC + recibo" }
+  ],
+  "edges": [
+    { "id": "e1", "from": "aba", "to": "iniciar", "label": "clique em Conectar Instagram e Messenger" },
+    { "id": "e2", "from": "iniciar", "to": "consentimento", "label": "redireciona com state assinado" },
+    { "id": "e3", "from": "consentimento", "to": "callback", "label": "retorna code e state" },
+    { "id": "e4", "from": "callback", "to": "sessao", "label": "queima nonce, cifra Page tokens e assina subscribed_apps" },
+    { "id": "e5", "from": "consentimento", "to": "webhook", "label": "entrega eventos de DM, eco, reação e leitura" },
+    { "id": "e6", "from": "webhook", "to": "sessao", "label": "resolve organização e token por account_id" },
+    { "id": "e7", "from": "webhook", "to": "ingestao", "label": "payload validado" },
+    { "id": "e8", "from": "ingestao", "to": "inbox", "label": "grava mensagem/reação e dispara pós-entrada" },
+    { "id": "e9", "from": "inbox", "to": "resposta", "label": "atendente ou agente IA responde" },
+    { "id": "e10", "from": "resposta", "to": "graphsend", "label": "envia texto/mídia ao destinatário" },
+    { "id": "e11", "from": "compliance", "to": "sessao", "label": "arquiva sessões e apaga tokens por fb_user_id" },
+    { "id": "e12", "from": "compliance", "to": "inbox", "label": "grava código de confirmação em meta_data_deletion_requests" }
+  ]
+}

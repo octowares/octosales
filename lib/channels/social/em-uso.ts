@@ -15,7 +15,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
-import { CHANNEL_PROVIDER_SOCIAL } from "@/lib/channels/capabilities";
+import { CHANNEL_PROVIDER_SOCIAL, CHANNEL_PROVIDER_SOCIAL_DIRECT } from "@/lib/channels/capabilities";
 
 export async function redeSocialEmUso(db: SupabaseClient, organizationId: string): Promise<boolean> {
   try {
@@ -23,7 +23,7 @@ export async function redeSocialEmUso(db: SupabaseClient, organizationId: string
       .from("channel_sessions")
       .select("id")
       .eq("organization_id", organizationId)
-      .eq("provider", CHANNEL_PROVIDER_SOCIAL)
+      .in("provider", [CHANNEL_PROVIDER_SOCIAL, CHANNEL_PROVIDER_SOCIAL_DIRECT])
       .is("archived_at", null)
       .limit(1);
     if (error) {

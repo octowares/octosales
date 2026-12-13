@@ -161,6 +161,17 @@ const LEITURAS_LEGITIMAS: ReadonlyArray<{
       "quem já atendia: a proteção que existe para não mexer no webhook de " +
       "ninguém passaria a autorizar exatamente isso.",
   },
+  {
+    arquivo: "lib/channels/social/direct/ingest.ts",
+    funcao: "sessionByMetaSocialAccountId",
+    filtros: ["provider", "meta_social_account_id"],
+    motivo:
+      "Webhook global da Meta (`/api/v1/webhooks/meta`), chamado APÓS validação do " +
+      "HMAC SHA-256 (`X-Hub-Signature-256`) contra `appSecret`. Como o endpoint global " +
+      "recebe o ID da Página ou Conta IG no payload sem saber a organização a priori, " +
+      "ele consulta exatamente o índice único parcial ativo (`channel_sessions_meta_social_account_id_ativo_unique`) " +
+      "recortando `provider = 'meta_social'` e `archived_at is null`.",
+  },
 ];
 
 /** A consulta é EXATAMENTE a declarada (arquivo + função + conjunto de filtros)? */

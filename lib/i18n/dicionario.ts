@@ -25016,6 +25016,31 @@ export const DICIONARIO: Traducoes = {
   "order_by e order_dir exigem page.": { es: "order_by y order_dir requieren page." },
   "Status — em andamento primeiro": { es: "Estado — en curso primero" },
   "Status — encerrados primeiro": { es: "Estado — finalizados primero" },
+  // Conexão direta de Instagram Direct e Facebook Messenger (/app/connections?aba=sociais)
+  "Conexão direta (Instagram e Messenger)": { es: "Conexión directa (Instagram y Messenger)" },
+  "Conecte Páginas do Facebook e contas profissionais do Instagram em 1 clique, sem intermediário.": {
+    es: "Conecta Páginas de Facebook y cuentas profesionales de Instagram en 1 clic, sin intermediarios.",
+  },
+  "Conectar Instagram e Messenger": { es: "Conectar Instagram y Messenger" },
+  "Webhook ativo": { es: "Webhook activo" },
+  "Reativar webhook": { es: "Reactivar webhook" },
+  "Webhook reativado.": { es: "Webhook reactivado." },
+  "Não foi possível reativar o webhook.": { es: "No fue posible reactivar el webhook." },
+  "Desconectar este canal?": { es: "¿Desconectar este canal?" },
+  "As mensagens param de chegar no atendimento e o token salvo é apagado. As conversas já recebidas continuam no CRM.": {
+    es: "Los mensajes dejan de llegar a atención y el token guardado se borra. Las conversaciones ya recibidas siguen en el CRM.",
+  },
+  "Canal desconectado.": { es: "Canal desconectado." },
+  "Configuração da instalação incompleta para conexão direta": {
+    es: "Configuración de la instalación incompleta para conexión directa",
+  },
+  "Contas conectadas com sucesso. Confira abaixo os canais prontos para atender.": {
+    es: "Cuentas conectadas con éxito. Revisa abajo los canales listos para atender.",
+  },
+  "Não foi possível concluir a conexão direta. Tente novamente.": {
+    es: "No fue posible concluir la conexión directa. Inténtalo de nuevo.",
+  },
+  "Conexão via provedor intermediado": { es: "Conexión mediante proveedor intermediario" },
 };
 
 /**

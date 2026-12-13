@@ -662,8 +662,12 @@ const schema = z.object({
    * pode trocar o binário, então o que importa é que o erro de digitação não
    * derrube o envio, e é o que `graph-base.ts` faz (host real + aviso no log).
    */
+  META_APP_ID: z.string().optional().default(""),
   META_GRAPH_BASE_URL: z.string().optional().default(""),
   META_ADS_GRAPH_BASE_URL: z.string().optional().default(""),
+  META_OAUTH_CONFIG_ID: z.string().optional().default(""),
+  META_OAUTH_REDIRECT_URI: z.string().optional().default(""),
+  META_WEBHOOK_SECRET: z.string().optional().default(""),
 
   // Marca da instalação (white-label) — ver lib/branding.ts.
   // Sem prefixo NEXT_PUBLIC_ de propósito: essas seriam queimadas no bundle

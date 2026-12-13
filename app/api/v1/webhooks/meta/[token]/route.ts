@@ -56,6 +56,14 @@ import {
   perguntarTitularesApagadosNoLote,
   type ApagadosNoLote,
 } from "@/lib/channels/meta/titular-apagado";
+import {
+  metaDirectSocialSessionByWebhookToken,
+  ingestMetaSocialPayload,
+} from "@/lib/channels/social/direct/ingest";
+import {
+  abrirArquivoWebhookMetaSocial,
+  fecharArquivoWebhookMetaSocial,
+} from "@/lib/channels/social/direct/webhook-log";
 import { logger } from "@/lib/logger";
 import {
   emitirFalhaDeEntrega,
@@ -74,7 +82,10 @@ interface RouteCtx {
 export async function GET(req: NextRequest, ctx: RouteCtx): Promise<NextResponse> {
   const { token } = await ctx.params;
   const session = await metaSessionByWebhookToken(token);
-  if (!session) return comIdDaRequisicao(new NextResponse("not found", { status: 404 }), req);
+  const directSocialSession = session ? null : await metaDirectSocialSessionByWebhookToken(token);
+  if (!session && !directSocialSession) {
+    return comIdDaRequisicao(new NextResponse("not found", { status: 404 }), req);
+  }
 
   // Do BANCO (platform_meta_app, migration 0257), com o `.env` como piso: é a
   // credencial da INSTALAÇÃO inteira, não da organização — e um clone que ainda
@@ -96,7 +107,10 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
   const { token } = await ctx.params;
 
   const session = await metaSessionByWebhookToken(token);
-  if (!session) return fail("not_found", "unknown webhook token", 404, { requestId });
+  const directSocialSession = session ? null : await metaDirectSocialSessionByWebhookToken(token);
+  if (!session && !directSocialSession) {
+    return fail("not_found", "unknown webhook token", 404, { requestId });
+  }
 
   const rawBody = await req.text();
   // Do mesmo lugar que o handshake: BANCO primeiro, `.env` como piso (0257). Sem
@@ -107,10 +121,61 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     return fail("unauthorized", "invalid_signature", 401, { requestId });
   }
 
-  // O admin nasce ANTES da leitura do contrato porque a recusa também grava:
-  // ela arquiva o corpo cru em `webhook_events_log` (ver
-  // `lib/channels/meta/recusa-do-webhook.ts`).
   const admin = createAdminClient();
+
+  if (directSocialSession) {
+    let parsedSocial: unknown;
+    try {
+      parsedSocial = JSON.parse(rawBody);
+    } catch {
+      return fail("invalid_request", "invalid_json", 400, { requestId });
+    }
+    const logId = await abrirArquivoWebhookMetaSocial(admin, {
+      organizationId: directSocialSession.organization_id,
+      channelSessionId: directSocialSession.id,
+      webhookPathToken: token,
+      headers: req.headers,
+      rawBody,
+      payload: parsedSocial,
+      signatureHeader: req.headers.get("x-hub-signature-256"),
+    });
+    try {
+      const resSocial = await ingestMetaSocialPayload(admin, parsedSocial, {
+        organizationId: directSocialSession.organization_id,
+        channelSessionId: directSocialSession.id,
+        requestId,
+      });
+      const failedOutcomes = resSocial.outcomes.filter((o) => o.status === "failed");
+      if (failedOutcomes.length > 0) {
+        await fecharArquivoWebhookMetaSocial(admin, logId, {
+          status: "error",
+          errorMessage: failedOutcomes.map((o) => o.reason ?? o.kind).join("; "),
+        });
+        return fail("internal_error", "webhook_processing_failed", 500, { requestId });
+      }
+      await fecharArquivoWebhookMetaSocial(admin, logId, { status: "processed" });
+      return NextResponse.json(
+        {
+          received: true,
+          processed: resSocial.processed,
+          outcomes: resSocial.outcomes,
+        },
+        { status: 200, headers: { "X-Request-Id": requestId } },
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      await fecharArquivoWebhookMetaSocial(admin, logId, {
+        status: "error",
+        errorMessage: msg,
+      });
+      logger.error("[social.direct.webhook] falha inesperada ao processar evento", {
+        request_id: requestId,
+        error: msg,
+      });
+      return fail("internal_error", "webhook_processing_failed", 500, { requestId });
+    }
+  }
+  if (!session) return fail("not_found", "unknown webhook token", 404, { requestId });
 
   // ─── O contrato do fio, ANTES do parser ───────────────────────────────────
   //

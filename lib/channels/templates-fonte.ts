@@ -54,6 +54,8 @@ const FONTE: Record<ProviderDeMensagem, FonteDeTemplates | null> = {
   // Chat no site (Spec 36): texto livre na conversa aberta pelo visitante. Não há
   // definição aprovada a listar.
   webchat: null,
+  // Redes sociais diretas (IG/Messenger): usam resposta livre na janela de 24h, sem templates de WhatsApp.
+  meta_social: null,
 };
 
 /** `null` quando este canal não trabalha com definições aprovadas. */

@@ -42,6 +42,23 @@ const CSP_EM_OBSERVACAO = [
  *  - Initial bundle /app/inbox < 250KB gzipped
  */
 const nextConfig: NextConfig = {
+  ...(process.env.NODE_ENV === "development"
+    ? (() => {
+        const origins = [
+          process.env.NEXT_PUBLIC_APP_URL,
+          process.env.META_OAUTH_REDIRECT_URI,
+        ]
+          .map((u) => {
+            try {
+              return u ? new URL(u).hostname : null;
+            } catch {
+              return null;
+            }
+          })
+          .filter((h): h is string => Boolean(h));
+        return origins.length > 0 ? { allowedDevOrigins: [...new Set(origins)] } : {};
+      })()
+    : {}),
   // Self-host: gera .next/standalone pro container Docker (node server.js) — é
   // o que o estágio `runner` do Dockerfile copia, então é o modo de build deste
   // repositório. O ramo de `process.env.VERCEL` é resíduo defensivo, não um modo

@@ -70,15 +70,11 @@ describe("o catálogo declara o Instagram pelo modelo neutro", () => {
     expect(portaDaRede("instagram").id).toBe("direta");
   });
 
-  it("a porta direta é declarada SEM transporte — é o que trava o #965", () => {
+  it("a porta direta está implementada e passa a ser a disponível por preferência", () => {
     const direta = PORTAS_SOCIAIS.direta;
-    expect(direta.implementada).toBe(false);
-    // `null` porque o CHECK de `channel_sessions.provider` não tem valor para
-    // ela, e `ChannelAdapter.provider` é obrigatório: não há adapter a montar.
-    expect(direta.providerNoBanco).toBeNull();
-    // A resposta útil é `null`, e não uma exceção: quem pergunta "dá para montar
-    // a direta hoje?" recebe "não" sem ter que tratar erro.
-    expect(portaDisponivel("instagram")?.id).toBe("intermediada");
+    expect(direta.implementada).toBe(true);
+    expect(direta.providerNoBanco).toBe("meta_social");
+    expect(portaDisponivel("instagram")?.id).toBe("direta");
   });
 
   it("a porta intermediada é a que já existe, e é a que grava a coluna", () => {
@@ -159,6 +155,7 @@ describe("CONTROLE: os canais que já existiam continuam declarados", () => {
       "telegram",
       // O chat no site (Spec 36) manda texto livre na conversa, sem telefone.
       "webchat",
+      "meta_social",
     ]);
     for (const provider of PROVIDERS_DE_MENSAGEM) {
       const caps = capabilitiesOf(provider);
@@ -284,17 +281,20 @@ describe("o adapter de uma porta sem credencial falha dizendo o que falta", () =
     await expect(adapter.send(ENVELOPE)).rejects.toThrow(PortaSemTransporteError);
   });
 
-  it("a porta direta não vira adapter: falta valor no CHECK de `channel_sessions.provider`", () => {
-    expect(() =>
-      adaptadorDaPorta({
-        plataforma: "instagram",
-        porta: "direta",
-        credencial: { conta: "conta-1", token: "tok" },
-      }),
-    ).toThrow(PortaSemTransporteError);
-    expect(() =>
-      adaptadorDaPorta({ plataforma: "instagram", porta: "direta", credencial: null }),
-    ).toThrow(/conexão direta ainda não tem valor em channel_sessions\.provider/);
+  it("a porta direta sem transporte injetado recusa no send dizendo o que falta", async () => {
+    const semTransporte = adaptadorDaPorta({
+      plataforma: "instagram",
+      porta: "direta",
+      credencial: { conta: "conta-1", token: "tok" },
+    });
+    await expect(semTransporte.send(ENVELOPE)).rejects.toThrow(PortaSemTransporteError);
+
+    const semCredencial = adaptadorDaPorta({
+      plataforma: "instagram",
+      porta: "direta",
+      credencial: null,
+    });
+    await expect(semCredencial.send(ENVELOPE)).rejects.toThrow(PortaSemCredencialError);
   });
 
   it("rede sem token nenhum: `exigenciasEmFalta` devolve TUDO o que a porta exige", () => {

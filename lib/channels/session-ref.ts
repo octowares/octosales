@@ -27,7 +27,9 @@ export type ChannelSessionRef =
    * canal para o widget. Ela é pública por desenho — o que autentica o visitante
    * é o token de sessão, não esta chave.
    */
-  | { provider: "webchat"; webchat_public_key: string };
+  | { provider: "webchat"; webchat_public_key: string }
+  /** Conexão direta Meta Social (IG Business Account ID ou Facebook Page ID). */
+  | { provider: "meta_social"; meta_social_account_id: string };
 
 /**
  * Colunas que um `select` do PostgREST precisa trazer para `resolveSessionRef`
@@ -35,7 +37,7 @@ export type ChannelSessionRef =
  * nomeia coluna de provider, e ela some da feature junto com a decisão.
  */
 export const CHANNEL_SESSION_REF_COLUMNS =
-  "provider, waha_session_name, meta_phone_number_id, zernio_account_id, datafy_phone_number_id, telegram_bot_id, webchat_public_key";
+  "provider, waha_session_name, meta_phone_number_id, zernio_account_id, datafy_phone_number_id, telegram_bot_id, webchat_public_key, meta_social_account_id";
 
 export function resolveSessionRef(session: ChannelSessionRef): string {
   switch (session.provider) {
@@ -61,5 +63,7 @@ export function resolveSessionRef(session: ChannelSessionRef): string {
     case "zernio_social":
     case "zernio":
       return session.zernio_account_id;
+    case "meta_social":
+      return session.meta_social_account_id;
   }
 }

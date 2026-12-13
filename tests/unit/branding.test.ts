@@ -1023,6 +1023,11 @@ const HOSTS_DECLARADOS: Record<string, EntradaDeHost> = {
     motivo:
       "endpoint da Graph API do WhatsApp Cloud — 6 arquivos: envio de template, sincronização de modelos, validação de credencial, conversões e insights. É contrato da Meta, não escolha nossa.",
   },
+  "www.facebook.com": {
+    categoria: "FORNECEDOR",
+    motivo:
+      "tela de consentimento do OAuth direto da Meta (`lib/channels/social/direct/oauth.ts`, `/dialog/oauth`): destino de redirecionamento do usuário para autorizar Instagram Direct e Messenger. Endereço oficial do fornecedor.",
+  },
   "api.telegram.org": {
     categoria: "FORNECEDOR",
     motivo:

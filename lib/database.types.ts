@@ -5734,6 +5734,9 @@ export type Database = {
           last_health_check_at: string | null;
           last_status_change_at: string;
           meta_phone_number_id: string | null;
+          meta_social_account_id: string | null;
+          meta_social_fb_user_id: string | null;
+          meta_social_token_encrypted: string | null;
           meta_token_encrypted: string | null;
           meta_waba_id: string | null;
           meta_webhook_override_em: string | null;
@@ -5782,6 +5785,9 @@ export type Database = {
           last_health_check_at?: string | null;
           last_status_change_at?: string;
           meta_phone_number_id?: string | null;
+          meta_social_account_id?: string | null;
+          meta_social_fb_user_id?: string | null;
+          meta_social_token_encrypted?: string | null;
           meta_token_encrypted?: string | null;
           meta_waba_id?: string | null;
           meta_webhook_override_em?: string | null;
@@ -5829,6 +5835,9 @@ export type Database = {
           last_health_check_at?: string | null;
           last_status_change_at?: string;
           meta_phone_number_id?: string | null;
+          meta_social_account_id?: string | null;
+          meta_social_fb_user_id?: string | null;
+          meta_social_token_encrypted?: string | null;
           meta_token_encrypted?: string | null;
           meta_waba_id?: string | null;
           meta_webhook_override_em?: string | null;
@@ -12018,6 +12027,67 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "metrics_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      meta_data_deletion_requests: {
+        Row: {
+          affected_sessions_count: number;
+          completed_at: string | null;
+          confirmation_code: string;
+          created_at: string;
+          fb_user_id_hash: string;
+          status: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          affected_sessions_count?: number;
+          completed_at?: string | null;
+          confirmation_code: string;
+          created_at?: string;
+          fb_user_id_hash: string;
+          status?: string;
+        };
+        Update: {
+          affected_sessions_count?: number;
+          completed_at?: string | null;
+          confirmation_code?: string;
+          created_at?: string;
+          fb_user_id_hash?: string;
+          status?: string;
+        };
+        Relationships: [];
+      };
+      meta_social_oauth_nonces: {
+        Row: {
+          expira_em: string;
+          nonce: string;
+          organization_id: string;
+          usado_em: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          expira_em: string;
+          nonce: string;
+          organization_id: string;
+          usado_em?: string;
+          user_id: string;
+        };
+        Update: {
+          expira_em?: string;
+          nonce?: string;
+          organization_id?: string;
+          usado_em?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "meta_social_oauth_nonces_organization_id_fkey";
             columns: ["organization_id"];
             isOneToOne: false;
             referencedRelation: "organizations";
