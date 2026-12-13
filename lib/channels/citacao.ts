@@ -31,9 +31,10 @@ const CITA_POR_PROVIDER: Readonly<Record<string, boolean>> = {
   telegram: true,
   // O adapter social (`lib/channels/social/adapter.ts`) NÃO lê o campo.
   zernio_social: false,
-  // `lib/channels/adapters/datafy.ts` e `webchat.ts` também não.
+  // `lib/channels/adapters/datafy.ts`, `webchat.ts` e `meta-social.ts` também não.
   datafy: false,
   webchat: false,
+  meta_social: false,
 };
 
 /** Este provider sabe citar? Desconhecido/nulo responde `false` (falha fechada). */

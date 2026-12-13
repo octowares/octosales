@@ -1858,11 +1858,15 @@ export async function sendMessageHandler(
         let urlDoEnvio = input.media_url;
         let mimeDoEnvio = input.media_mime ?? "application/octet-stream";
         if (input.type === "audio") {
+          const redeDaSessaoAudio = c.channel_sessions?.metadata?.social_platform;
           const preparo = await prepararAudioPorUrl(
             {
               url: input.media_url,
               mime: mimeDoEnvio,
-              notaDeVoz: notaDeVozDoCanal(c.channel_sessions?.provider ?? null, null),
+              notaDeVoz: notaDeVozDoCanal(
+                c.channel_sessions?.provider ?? null,
+                typeof redeDaSessaoAudio === "string" ? redeDaSessaoAudio : null,
+              ),
             },
             {
               baixar: baixarMidiaExterna,

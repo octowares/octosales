@@ -26,6 +26,29 @@ import { ChannelAiAccess } from "./ChannelAiAccess";
 import { FunilDeEntradaDoNumero } from "./FunilDeEntradaDoNumero";
 import { RenomearConexao } from "./RenomearConexao";
 
+type DirectChannel = {
+  id: string;
+  platform: "instagram" | "facebook";
+  accountId: string;
+  displayName: string;
+  username: string | null;
+  pageId: string | null;
+  pageName: string | null;
+  status: string;
+  disabled?: boolean;
+  webhookSubscribed: boolean;
+  createdAt: string;
+  lastConnectedAt: string | null;
+  lastError: string | null;
+};
+
+type DirectState = {
+  configurada: boolean;
+  faltando: string[];
+  redirect_uri: string;
+  channels: DirectChannel[];
+};
+
 type Webhook = {
   status:
     | "alinhado"
@@ -124,9 +147,16 @@ export function RedesSociaisClient() {
     queryKey: ["social-connections"],
     queryFn: async () => (await apiClient.get<{ data: State }>("/api/v1/channels/social")).data,
   });
+  const directQuery = useQuery({
+    queryKey: ["social-direct-connections"],
+    queryFn: async () =>
+      (await apiClient.get<{ data: DirectState }>("/api/v1/channels/social/direct")).data,
+  });
   const state = query.data;
+  const directState = directQuery.data;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [removingDirect, setRemovingDirect] = useState<DirectChannel | null>(null);
   const [key, setKey] = useState("");
   const [profiles, setProfiles] = useState<{ id: string; name: string }[]>([]);
   const [profile, setProfile] = useState("");
@@ -138,7 +168,74 @@ export function RedesSociaisClient() {
   );
   const [excluding, setExcluding] = useState<Orphaned | null>(null);
   const [confirmandoDesvincular, setConfirmandoDesvincular] = useState(false);
-  const load = () => query.refetch();
+  const load = async () => {
+    await Promise.all([query.refetch(), directQuery.refetch()]);
+  };
+  async function iniciarConexaoDireta() {
+    setBusy("direct_connect");
+    setError(null);
+    try {
+      const res = await apiClient.post<{ data: { authUrl: string } }>(
+        "/api/v1/channels/social/direct",
+        {},
+      );
+      window.location.assign(res.data.authUrl);
+    } catch (e) {
+      setError(
+        e instanceof Error
+          ? e.message
+          : "Não foi possível concluir a conexão direta. Tente novamente.",
+      );
+      setBusy(null);
+    }
+  }
+  async function desconectarDireto(ch: DirectChannel) {
+    setBusy(`direct_del_${ch.id}`);
+    setError(null);
+    try {
+      await apiClient.delete("/api/v1/channels/social/direct", { sessionId: ch.id });
+      toast.success(t("Canal desconectado."));
+      setRemovingDirect(null);
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Não foi possível excluir o canal.");
+    } finally {
+      setBusy(null);
+    }
+  }
+  async function reativarWebhookDireto(ch: DirectChannel) {
+    setBusy(`direct_resub_${ch.id}`);
+    setError(null);
+    try {
+      await apiClient.patch("/api/v1/channels/social/direct", {
+        action: "resubscribe",
+        sessionId: ch.id,
+      });
+      toast.success(t("Webhook reativado."));
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Não foi possível reativar o webhook.");
+    } finally {
+      setBusy(null);
+    }
+  }
+  async function togglePausadoDireto(ch: DirectChannel) {
+    const pausado = ch.disabled ?? ch.status !== "WORKING";
+    const desligar = !pausado;
+    setBusy(`direct_pause_${ch.id}`);
+    setError(null);
+    try {
+      await apiClient.patch(`/api/v1/channel-sessions/${ch.id}/disabled`, {
+        disabled: desligar,
+      });
+      toast.success(t(desligar ? "Canal pausado." : "Canal reativado."));
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Não foi possível mudar o estado do canal.");
+    } finally {
+      setBusy(null);
+    }
+  }
   async function togglePausado(account: Account) {
     if (!account.channel) return;
     const desligar = !canalDesativado(account.channel.metadata);
@@ -252,6 +349,16 @@ export function RedesSociaisClient() {
           {t("Atualizar")}
         </Button>
       </div>
+      {params.get("conectado") && (
+        <p role="status" className="rounded-md border p-3 text-sm">
+          {t("Contas conectadas com sucesso. Confira abaixo os canais prontos para atender.")}
+        </p>
+      )}
+      {params.get("erro") && (
+        <p role="alert" className="rounded-md border border-destructive p-3 text-sm text-destructive">
+          {t("Não foi possível concluir a conexão direta. Tente novamente.")} ({params.get("erro")})
+        </p>
+      )}
       {params.get("error") && (
         <p role="alert" className="rounded-md border p-3 text-sm">
           {t(
@@ -274,6 +381,123 @@ export function RedesSociaisClient() {
           {t(error ?? query.error?.message ?? "Não foi possível carregar as redes sociais.")}
         </p>
       )}
+      <Card className="space-y-4 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="font-semibold">{t("Conexão direta (Instagram e Messenger)")}</h3>
+            <p className="text-sm text-muted-foreground">
+              {t(
+                "Conecte Páginas do Facebook e contas profissionais do Instagram em 1 clique, sem intermediário.",
+              )}
+            </p>
+          </div>
+          <Button
+            disabled={!!busy || (directState != null && !directState.configurada)}
+            onClick={() => void iniciarConexaoDireta()}
+          >
+            {busy === "direct_connect"
+              ? t("Redirecionando…")
+              : t("Conectar Instagram e Messenger")}
+          </Button>
+        </div>
+        {directState && !directState.configurada && (
+          <p role="alert" className="rounded-md border p-3 text-xs text-muted-foreground">
+            {t("Configuração da instalação incompleta para conexão direta")}:{" "}
+            {directState.faltando.join(", ")}
+          </p>
+        )}
+        {directState && directState.channels.length > 0 && (
+          <div className="grid gap-4 xl:grid-cols-2">
+            {directState.channels.map((ch) => {
+              const pausado = ch.disabled ?? ch.status !== "WORKING";
+              return (
+              <Card key={ch.id} className="flex flex-col gap-3 p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                      {ch.platform === "instagram" ? "Instagram" : "Messenger"}
+                    </p>
+                    <h4 className="font-semibold">{ch.displayName}</h4>
+                    {ch.username && ch.displayName !== `@${ch.username}` && (
+                      <p className="text-xs text-muted-foreground">@{ch.username}</p>
+                    )}
+                    {ch.pageName && ch.platform === "instagram" && (
+                      <p className="text-xs text-muted-foreground">{ch.pageName}</p>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap justify-end gap-2">
+                    <Badge variant={pausado ? "neutral" : "secondary"}>
+                      {pausado ? t("Pausado") : t("Conectada")}
+                    </Badge>
+                    <Badge variant={ch.webhookSubscribed ? "secondary" : "outline"}>
+                      {ch.webhookSubscribed ? t("Webhook ativo") : t("Webhook pendente")}
+                    </Badge>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <RenomearConexao
+                    channelId={ch.id}
+                    currentName={ch.displayName}
+                    onSaved={load}
+                  />
+                  {!ch.webhookSubscribed && (
+                    <Button
+                      variant="outline"
+                      disabled={!!busy}
+                      onClick={() => void reativarWebhookDireto(ch)}
+                    >
+                      {t("Reativar webhook")}
+                    </Button>
+                  )}
+                  <Button
+                    variant="outline"
+                    disabled={!!busy}
+                    onClick={() => void togglePausadoDireto(ch)}
+                  >
+                    {pausado ? t("Retomar") : t("Pausar")}
+                  </Button>
+                  <Button asChild variant="outline">
+                    <Link href="/app/inbox">{t("Abrir atendimento")}</Link>
+                  </Button>
+                  <Button
+                    variant="destructive"
+                    disabled={!!busy}
+                    onClick={() => setRemovingDirect(ch)}
+                  >
+                    {t("Desconectar")}
+                  </Button>
+                </div>
+                <ChannelAiAccess channelId={ch.id} phoneTesting={false} socialTesting={true} />
+                <FunilDeEntradaDoNumero channelId={ch.id} />
+              </Card>
+              );
+            })}
+          </div>
+        )}
+      </Card>
+      <AlertDialog
+        open={!!removingDirect}
+        onOpenChange={(open) => !open && setRemovingDirect(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("Desconectar este canal?")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t(
+                "As mensagens param de chegar no atendimento e o token salvo é apagado. As conversas já recebidas continuam no CRM.",
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("Cancelar")}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => removingDirect && void desconectarDireto(removingDirect)}
+            >
+              {t("Desconectar")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       {!state && !error && <p role="status">{t("Carregando…")}</p>}
       {(error || query.error) && (
         <Button variant="outline" onClick={() => setEditing(true)}>

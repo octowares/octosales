@@ -60,12 +60,9 @@ export function verifyMetaSignature(
 ): boolean {
   if (!signatureHeader || !appSecret) return false;
   const [algo, received] = signatureHeader.split("=");
-  if (algo !== "sha256" || !received) return false;
+  if (algo !== "sha256" || !received || !/^[0-9a-f]{64}$/i.test(received)) return false;
 
   const expected = createHmac("sha256", appSecret).update(rawBody, "utf8").digest("hex");
-  // timingSafeEqual estoura se os tamanhos diferem — comparar antes evita
-  // transformar assinatura malformada em exceção 500.
-  if (received.length !== expected.length) return false;
   return timingSafeEqual(Buffer.from(received, "hex"), Buffer.from(expected, "hex"));
 }
 

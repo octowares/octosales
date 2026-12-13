@@ -1846,6 +1846,12 @@ export const AUDIT_ACTIONS = [
   // #4916 F3: o "Testar proxy" que PASSOU — grava a medição no canal e usou a
   // credencial guardada. Metadata: servidor, esquema e IP medido; nunca a senha.
   "channel.proxy_tested",
+  // Conexão direta de redes sociais (OAuth, desconexão e callbacks App Review).
+  "channel.social_direct_connected",
+  "channel.social_direct_oauth_failed",
+  "channel.social_direct_disconnected",
+  "channel.social_direct_deauthorized",
+  "channel.social_direct_data_deletion",
 ] as const;
 
 /** Um código de auditoria. Derivado de `AUDIT_ACTIONS` — não redigite a lista. */

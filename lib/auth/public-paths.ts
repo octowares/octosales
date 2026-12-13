@@ -100,6 +100,9 @@ export const PUBLIC_PATHS: RegExp[] = [
   // volta do Google não tem, e não pode ter, o cookie.
   /^\/api\/v1\/plataformas-de-anuncio\/google\/callback$/,
   /^\/api\/v1\/integrations\/nuvemshop\/callback$/,
+  // Volta do OAuth direto de redes sociais: identidade validada por state HMAC + nonce único + cookie Lax.
+  /^\/api\/v1\/channels\/social\/direct\/callback$/,
+  /^\/integrations\/callback$/,
   /^\/api\/internal\//,
   // `/api/mcp` e o OAuth dele (`/api/mcp/oauth/{register,authorize,token,revoke}`,
   // migration 9390): bearer ou nenhuma sessão por natureza. A autoridade mora

@@ -9553,6 +9553,13 @@ alter table public.channel_sessions
   add column if not exists webchat_public_key text,
   add column if not exists webchat_allowed_origins text[] not null default '{}';
 
+-- meta_social (migration 9682, conexão direta Instagram Direct e Facebook Messenger):
+-- colunas nascem ANTES das constraints abaixo, que as referenciam.
+alter table public.channel_sessions
+  add column if not exists meta_social_account_id text,
+  add column if not exists meta_social_token_encrypted bytea,
+  add column if not exists meta_social_fb_user_id text;
+
 create or replace function public.fn_webchat_origens_validas(origens text[])
 returns boolean
 language sql
@@ -9585,7 +9592,8 @@ alter table public.channel_sessions
   -- (9342) somados AQUI — UM bloco só por constraint (não duplicar drop+add
   -- por migration).
   -- 'webchat' (9471, chat no site) somado aqui também.
-  check (provider = any (array['waha'::text, 'meta_cloud'::text, 'zernio'::text, 'wacalls'::text, 'zernio_social'::text, 'datafy'::text, 'telegram'::text, 'webchat'::text]));
+  -- 'meta_social' (9682, conexão direta Instagram Direct / Messenger) somado aqui.
+  check (provider = any (array['waha'::text, 'meta_cloud'::text, 'zernio'::text, 'wacalls'::text, 'zernio_social'::text, 'datafy'::text, 'telegram'::text, 'webchat'::text, 'meta_social'::text]));
 end
 $x$;
 
@@ -9606,7 +9614,9 @@ alter table public.channel_sessions
     -- Bot do Telegram (migration 9342): endereça pelo id do robô.
     (provider = 'telegram'   and telegram_bot_id      is not null) or
     -- Chat no site (9471): endereça pela chave pública do widget.
-    (provider = 'webchat'    and webchat_public_key   is not null)
+    (provider = 'webchat'    and webchat_public_key   is not null) or
+    -- Meta Social direto (9682): endereça pelo ID da página ou conta IG profissional.
+    (provider = 'meta_social' and meta_social_account_id is not null)
   );
 end
 $x$;
@@ -14724,7 +14734,9 @@ alter table public.webhook_events_log
     -- (migration 9342, #3486) o robô do Telegram. Sem ele aqui, todo update do
     -- robô logava "não consegui abrir a linha" e o corpo cru não era guardado
     -- (medido na prova de tela). O corpo do update não carrega o token.
-    'telegram'
+    'telegram',
+    -- (migration 9682) conexão direta Meta Social (Instagram Direct / Messenger).
+    'meta_social'
   ));
 
 -- ---- a marca da instalação sai do .env e vai para o banco (migration 0155) ----
@@ -90558,6 +90570,58 @@ $$;
 revoke execute on function public.fn_lgpd_cascade_redact_contact(uuid, uuid, uuid) from public, anon, authenticated;
 grant execute on function public.fn_lgpd_cascade_redact_contact(uuid, uuid, uuid) to service_role;
 
+-- ---- canal direto Meta Social: credencial também é exclusiva do servidor (migration 9682) ----
+-- Fica ANTES da VARREDURA anon porque recria função. Todas as colunas referenciadas
+-- já existem no bloco acima.
+create or replace function public.fn_channel_sessions_ligacao_ao_provedor_e_do_servidor()
+returns trigger language plpgsql set search_path = public, pg_temp as $fn$
+begin
+  if current_user not in ('authenticated', 'anon') then
+    return coalesce(new, old);
+  end if;
+  if tg_op = 'DELETE' then
+    if old.zernio_credencial_da_instalacao then
+      raise exception 'canal_ligacao_ao_provedor_e_do_servidor' using errcode = '42501';
+    end if;
+    return old;
+  end if;
+  if tg_op = 'INSERT' then
+    if new.zernio_credencial_da_instalacao
+       or new.zernio_account_id is not null
+       or new.zernio_profile_id is not null
+       or new.zernio_webhook_id is not null
+       or new.meta_token_encrypted is not null
+       or new.meta_phone_number_id is not null
+       or new.meta_waba_id is not null
+       or new.meta_connection_origin is not null
+       or new.meta_social_account_id is not null
+       or new.meta_social_token_encrypted is not null
+       or new.meta_social_fb_user_id is not null then
+      raise exception 'canal_ligacao_ao_provedor_e_do_servidor' using errcode = '42501';
+    end if;
+    return new;
+  end if;
+  if (new.zernio_credencial_da_instalacao, new.zernio_account_id, new.zernio_profile_id, new.zernio_webhook_id)
+       is distinct from
+     (old.zernio_credencial_da_instalacao, old.zernio_account_id, old.zernio_profile_id, old.zernio_webhook_id)
+     or (new.meta_token_encrypted, new.meta_phone_number_id, new.meta_waba_id, new.meta_connection_origin)
+       is distinct from
+     (old.meta_token_encrypted, old.meta_phone_number_id, old.meta_waba_id, old.meta_connection_origin)
+     or (new.meta_social_account_id, new.meta_social_token_encrypted, new.meta_social_fb_user_id)
+       is distinct from
+     (old.meta_social_account_id, old.meta_social_token_encrypted, old.meta_social_fb_user_id)
+     or (old.zernio_credencial_da_instalacao and
+         (new.archived_at, new.provider, new.organization_id, new.phone_number)
+           is distinct from
+         (old.archived_at, old.provider, old.organization_id, old.phone_number)) then
+    raise exception 'canal_ligacao_ao_provedor_e_do_servidor' using errcode = '42501';
+  end if;
+  return new;
+end;
+$fn$;
+
+revoke execute on function public.fn_channel_sessions_ligacao_ao_provedor_e_do_servidor() from public, anon, authenticated;
+
 -- ---- VARREDURA anon: função nova nasce exposta em quem ATUALIZA (migration 0116) ----
 --
 -- ⚠️ DE PROPÓSITO, NENHUMA FUNÇÃO É CRIADA DEPOIS DESTE BLOCO. Apêndice que cria
@@ -91732,6 +91796,79 @@ grant execute on function public.fn_is_platform_admin_full() to authenticated, s
 -- Tabela nova no apêndice passa a precisar de `grant` próprio: o invariante acima
 -- reprova a que nascer sem ele e sem entrada na lista de exceções.
 
+-- ---- canal direto Meta Social (migration 9682) ----
+-- Vocabulário (`channel_sessions.provider`, `channel_sessions_provider_ref_check`,
+-- `webhook_events_log_provider_check`) e colunas somados nos blocos ÚNICOS acima.
+do $meta_social_comments$
+begin
+  if to_regclass('public.channel_sessions') is not null then
+    comment on column public.channel_sessions.meta_social_account_id is
+      'ID da conta social na Meta (IG Business Account ID ou Facebook Page ID). É o sessionRef de meta_social.';
+    comment on column public.channel_sessions.meta_social_token_encrypted is
+      'Page Access Token da Meta cifrado por fn_encrypt_oauth. Nunca volta para a tela nem para o log.';
+    comment on column public.channel_sessions.meta_social_fb_user_id is
+      'App-Scoped User ID na Meta de quem autorizou a conexão; indexado para callbacks de deauthorize e data-deletion.';
+  end if;
+end
+$meta_social_comments$;
+
+create unique index if not exists channel_sessions_meta_social_account_id_ativo_unique
+  on public.channel_sessions (meta_social_account_id)
+  where archived_at is null and meta_social_account_id is not null;
+
+create index if not exists idx_channel_sessions_meta_social_fb_user_id
+  on public.channel_sessions (meta_social_fb_user_id)
+  where archived_at is null and meta_social_fb_user_id is not null;
+
+create table if not exists public.meta_social_oauth_nonces (
+  nonce text primary key,
+  organization_id uuid not null references public.organizations(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  expira_em timestamptz not null,
+  usado_em timestamptz not null default now()
+);
+
+comment on table public.meta_social_oauth_nonces is
+  'Nonces de state do OAuth direto Meta Social já usados. Chave primária no nonce recusa replay.';
+
+create index if not exists meta_social_oauth_nonces_expiracao_idx
+  on public.meta_social_oauth_nonces (expira_em);
+
+alter table public.meta_social_oauth_nonces enable row level security;
+revoke all on public.meta_social_oauth_nonces from anon, authenticated;
+grant select, insert, update, delete on table public.meta_social_oauth_nonces to service_role;
+
+drop policy if exists meta_social_oauth_nonces_ninguem_le on public.meta_social_oauth_nonces;
+create policy meta_social_oauth_nonces_ninguem_le
+  on public.meta_social_oauth_nonces
+  for select
+  using (false);
+
+create table if not exists public.meta_data_deletion_requests (
+  confirmation_code text primary key,
+  fb_user_id_hash text not null,
+  status text not null default 'completed' check (status in ('pending', 'completed')),
+  affected_sessions_count integer not null default 0,
+  completed_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+comment on table public.meta_data_deletion_requests is
+  'Recibos de solicitação de exclusão de dados recebidos via callback signed_request da Meta App Review.';
+
+create index if not exists idx_meta_data_deletion_requests_created_at
+  on public.meta_data_deletion_requests (created_at desc);
+
+alter table public.meta_data_deletion_requests enable row level security;
+revoke all on public.meta_data_deletion_requests from anon, authenticated;
+grant select, insert, update, delete on table public.meta_data_deletion_requests to service_role;
+
+drop policy if exists meta_data_deletion_requests_ninguem_le on public.meta_data_deletion_requests;
+create policy meta_data_deletion_requests_ninguem_le
+  on public.meta_data_deletion_requests
+  for select
+  using (false);
+
 do $grants_9037$
 begin
   -- authenticated com as quatro: a RLS tem policy permissiva para cada comando.
@@ -91846,6 +91983,10 @@ begin
   -- Só do servidor: nenhuma policy permissiva para authenticated.
   revoke all on table public.calendar_oauth_nonces from anon, authenticated, service_role;
   grant select, insert, update, delete on table public.calendar_oauth_nonces to service_role;
+  revoke all on table public.meta_social_oauth_nonces from anon, authenticated, service_role;
+  grant select, insert, update, delete on table public.meta_social_oauth_nonces to service_role;
+  revoke all on table public.meta_data_deletion_requests from anon, authenticated, service_role;
+  grant select, insert, update, delete on table public.meta_data_deletion_requests to service_role;
   revoke all on table public.crm_proposal_counters from anon, authenticated, service_role;
   grant select, insert, update, delete on table public.crm_proposal_counters to service_role;
   revoke all on table public.mfa_trusted_devices from anon, authenticated, service_role;

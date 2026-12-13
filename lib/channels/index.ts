@@ -4,6 +4,7 @@
  */
 import { datafyAdapter } from "./adapters/datafy";
 import { metaCloudAdapter } from "./adapters/meta-cloud";
+import { metaSocialAdapter } from "./adapters/meta-social";
 import { telegramAdapter } from "./adapters/telegram";
 import { webchatAdapter } from "./adapters/webchat";
 import { wahaAdapter } from "./adapters/waha";
@@ -18,6 +19,7 @@ import type { ChannelAdapter, ChannelProvider, ProviderDeMensagem } from "./type
 const ADAPTERS: Record<ProviderDeMensagem, ChannelAdapter | null> = {
   waha: wahaAdapter,
   meta_cloud: metaCloudAdapter,
+  meta_social: metaSocialAdapter,
   zernio: zernioAdapter,
   zernio_social: socialAdapter,
   datafy: datafyAdapter,

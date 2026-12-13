@@ -86,9 +86,9 @@ export const PORTAS_SOCIAIS: Record<PortaSocialId, PortaSocial> = {
   direta: {
     id: "direta",
     rotulo: "conexão direta",
-    providerNoBanco: null,
+    providerNoBanco: "meta_social",
     exige: ["conta_autorizada", "credencial_da_conta"],
-    implementada: false,
+    implementada: true,
   },
   /**
    * A conexão por parceiro homologado. É a que existe hoje, para todas as redes:

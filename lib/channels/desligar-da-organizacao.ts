@@ -35,8 +35,13 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { CHANNEL_PROVIDER_WAHA } from "@/lib/channels/capabilities";
+import {
+  CHANNEL_PROVIDER_SOCIAL_DIRECT,
+  CHANNEL_PROVIDER_WAHA,
+} from "@/lib/channels/capabilities";
 import { desfazerWebhookDoNumero } from "@/lib/channels/meta/webhook-override";
+import { unsubscribePageWebhooks } from "@/lib/channels/social/direct/oauth";
+import { graphVersion } from "@/lib/graph-version";
 import { getWahaClient } from "@/lib/waha/client";
 import { decryptWebhookSecret } from "@/lib/webhooks/secrets";
 
@@ -61,6 +66,8 @@ export interface CanalNaLapide {
 
 interface LinhaDoCanal extends CanalNaLapide {
   meta_token_encrypted: string | null;
+  meta_social_token_encrypted: string | null;
+  metadata: Record<string, unknown> | null;
 }
 
 /** A sessão de voz (WaCalls) é a da linha `provider='wacalls'` não arquivada. */
@@ -77,6 +84,8 @@ export interface CanalInventariado {
   wahaSessionName: string | null;
   /** Número oficial: o token já decifrado (em memória), ou o motivo de não ter. */
   meta: { phoneNumberId: string; token: string | null; motivo?: string } | null;
+  /** Canal social direto: Page ID + token decifrado em memória. */
+  metaSocial?: { pageId: string; token: string | null; motivo?: string } | null;
 }
 
 export interface InventarioDeCanais {
@@ -97,7 +106,7 @@ export async function inventariarCanaisDaOrganizacao(
   const { data, error } = await admin
     .from("channel_sessions")
     .select(
-      "id, provider, waha_session_name, meta_phone_number_id, meta_token_encrypted, wacalls_session_id, archived_at",
+      "id, provider, waha_session_name, meta_phone_number_id, meta_token_encrypted, meta_social_token_encrypted, metadata, wacalls_session_id, archived_at",
     )
     .eq("organization_id", orgId);
   if (error) throw new Error(`inventariar_canais: ${error.message}`);
@@ -117,7 +126,34 @@ export async function inventariarCanaisDaOrganizacao(
         meta = { phoneNumberId: linha.meta_phone_number_id, token: null, motivo: mensagemDe(err) };
       }
     }
-    canais.push({ id: linha.id, provider: linha.provider, wahaSessionName: linha.waha_session_name, meta });
+    let metaSocial: CanalInventariado["metaSocial"] = null;
+    const rawPageId =
+      linha.metadata && typeof linha.metadata === "object" && !Array.isArray(linha.metadata)
+        ? linha.metadata.meta_page_id
+        : null;
+    const pageId = typeof rawPageId === "string" && rawPageId.trim() ? rawPageId.trim() : null;
+    if (
+      linha.provider === CHANNEL_PROVIDER_SOCIAL_DIRECT &&
+      !linha.archived_at &&
+      linha.meta_social_token_encrypted &&
+      pageId
+    ) {
+      try {
+        const token = await decryptWebhookSecret(admin, linha.meta_social_token_encrypted);
+        metaSocial = token
+          ? { pageId, token }
+          : { pageId, token: null, motivo: "credencial_ilegivel" };
+      } catch (err) {
+        metaSocial = { pageId, token: null, motivo: mensagemDe(err) };
+      }
+    }
+    canais.push({
+      id: linha.id,
+      provider: linha.provider,
+      wahaSessionName: linha.waha_session_name,
+      meta,
+      ...(metaSocial ? { metaSocial } : {}),
+    });
   }
   return { canais, sessaoDeVoz };
 }
@@ -146,6 +182,7 @@ export async function desligarCanaisInventariados(
 ): Promise<CanalDesligado[]> {
   const waha = getWahaClient();
   const saida: CanalDesligado[] = [];
+  const paginasSociaisDesfeitas = new Set<string>();
   for (const canal of inventario.canais) {
     try {
       if (canal.provider === CHANNEL_PROVIDER_WAHA) {
@@ -177,6 +214,32 @@ export async function desligarCanaisInventariados(
           ...(desfecho.ok
             ? {}
             : { motivo: String(desfecho.motivo ?? desfecho.etapa ?? "recusado") }),
+        });
+      } else if (canal.metaSocial) {
+        if (paginasSociaisDesfeitas.has(canal.metaSocial.pageId)) {
+          saida.push({ id: canal.id, provedor: canal.provider, desfecho: "ok" });
+          continue;
+        }
+        if (!canal.metaSocial.token) {
+          saida.push({
+            id: canal.id,
+            provedor: canal.provider,
+            desfecho: "falhou",
+            motivo: canal.metaSocial.motivo ?? "credencial_ilegivel",
+          });
+          continue;
+        }
+        const desfecho = await unsubscribePageWebhooks({
+          pageId: canal.metaSocial.pageId,
+          pageAccessToken: canal.metaSocial.token,
+          graphVersion: graphVersion(),
+        });
+        if (desfecho.ok) paginasSociaisDesfeitas.add(canal.metaSocial.pageId);
+        saida.push({
+          id: canal.id,
+          provedor: canal.provider,
+          desfecho: desfecho.ok ? "ok" : "falhou",
+          ...(desfecho.ok ? {} : { motivo: desfecho.error ?? "recusado" }),
         });
       } else {
         saida.push({ id: canal.id, provedor: canal.provider, desfecho: "nao_se_aplica" });

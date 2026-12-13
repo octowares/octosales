@@ -284,6 +284,29 @@ export const CHANNEL_CAPABILITIES: Record<ProviderDeMensagem, ChannelCapabilitie
     reportaConversao: false,
     marcaLidasPorMensagem: false,
   },
+  /**
+   * Conexão direta com Instagram Direct e Facebook Messenger via Meta Graph API:
+   * hetero-restrição (janela de 24h), sem templates de WhatsApp, sem custo por
+   * mensagem e sem risco de banimento por ritmo de aparelho.
+   */
+  meta_social: {
+    freeformOutsideWindow: false,
+    requiresTemplates: false,
+    canManageTemplates: false,
+    banRisk: false,
+    minIntervalMs: 1000,
+    voiceNote: "none",
+    groups: "none",
+    costPerMessage: false,
+    alteraMensagemEnviada: false,
+    podeReagir: false,
+    transmissao: false,
+    phonebook: false,
+    whatsappLabels: false,
+    statusUpdates: false,
+    reportaConversao: false,
+    marcaLidasPorMensagem: false,
+  },
 };
 
 /**
@@ -305,6 +328,13 @@ export const DEFAULT_CHANNEL_PROVIDER: ChannelProvider = "waha";
 export const CHANNEL_PROVIDER_WAHA: ChannelProvider = "waha";
 export const CHANNEL_PROVIDER_META: ChannelProvider = "meta_cloud";
 export const CHANNEL_PROVIDER_SOCIAL: ChannelProvider = "zernio_social";
+/** Porta direta de redes sociais via Meta Graph API (Instagram Direct e Messenger). */
+export const CHANNEL_PROVIDER_SOCIAL_DIRECT: ChannelProvider = "meta_social";
+
+/** True quando o provider da sessão atende redes sociais (porta direta ou intermediada). */
+export function ehProviderSocial(provider: string | null | undefined): boolean {
+  return provider === CHANNEL_PROVIDER_SOCIAL || provider === CHANNEL_PROVIDER_SOCIAL_DIRECT;
+}
 export const CHANNEL_PROVIDER_ZERNIO: ChannelProvider = "zernio";
 /**
  * Os canais cuja entrada responde ANTES de processar a mensagem nova — o porquê
@@ -355,7 +385,7 @@ export const NOTA_DE_VOZ_POR_REDE_SOCIAL: Readonly<Record<string, NotaDeVoz>> = 
 export function notaDeVozDoCanal(provider: string | null, redeSocial: string | null): NotaDeVoz {
   // `Object.hasOwn`, nunca `in` nem índice cru: `constructor` e `toString`
   // existem em todo objeto, e uma rede ou provedor com esse nome viraria função.
-  if (provider === CHANNEL_PROVIDER_SOCIAL && redeSocial && Object.hasOwn(NOTA_DE_VOZ_POR_REDE_SOCIAL, redeSocial)) {
+  if (ehProviderSocial(provider) && redeSocial && Object.hasOwn(NOTA_DE_VOZ_POR_REDE_SOCIAL, redeSocial)) {
     return NOTA_DE_VOZ_POR_REDE_SOCIAL[redeSocial]!;
   }
   if (!provider || !Object.hasOwn(CHANNEL_CAPABILITIES, provider)) return "none";
@@ -390,6 +420,8 @@ export const PROVIDERS_DE_MENSAGEM = [
   // Chat no site (Spec 36): texto livre na conversa aberta pelo visitante. Sem
   // telefone, pela mesma razão do Telegram.
   "webchat",
+  // Redes sociais diretas via Meta Graph API (Instagram Direct e Messenger).
+  "meta_social",
 ] as const satisfies readonly ProviderDeMensagem[];
 
 /**
@@ -417,7 +449,7 @@ export const PROVIDERS_DE_TELEFONE = [
   "meta_cloud",
   "zernio",
   "datafy",
-] as const satisfies readonly Exclude<(typeof PROVIDERS_DE_MENSAGEM)[number], "zernio_social" | "telegram" | "webchat">[];
+] as const satisfies readonly Exclude<(typeof PROVIDERS_DE_MENSAGEM)[number], "zernio_social" | "meta_social" | "telegram" | "webchat">[];
 
 /**
  * `true` quando a linha de `channel_sessions` é um canal de mensagem.

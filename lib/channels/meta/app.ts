@@ -52,6 +52,10 @@ export interface AppDaMetaEmVigor {
   readonly verifyToken: string | null;
 }
 
+export interface AppDaMetaComOrigem extends AppDaMetaEmVigor {
+  readonly origem: "banco" | "ambiente" | null;
+}
+
 /** Os nomes das variáveis, para a tela poder dizer exatamente o que falta. */
 export const VARIAVEIS_DO_APP_DA_META = ["META_APP_SECRET", "META_WEBHOOK_VERIFY_TOKEN"] as const;
 
@@ -94,7 +98,7 @@ const TTL_MS = 30_000;
 
 declare global {
   // eslint-disable-next-line no-var
-  var __memoDoAppDaMeta: { readonly valor: AppDaMetaEmVigor; readonly expiraEm: number } | null | undefined;
+  var __memoDoAppDaMeta: { readonly valor: AppDaMetaComOrigem; readonly expiraEm: number } | null | undefined;
   /**
    * Contador de escritas. Mora no `globalThis` pelo mesmo motivo que o memo — a
    * rota que grava e quem entrega o webhook são duas instâncias do módulo, e um
@@ -182,7 +186,7 @@ async function parDoBanco(linha: LinhaDoApp | null): Promise<AppDaMetaEmVigor | 
  * é o estado real de um deploy novo, e quem chama decide — a rota responde 403
  * no handshake e 401 na entrega, que é o desfecho de hoje.
  */
-export async function appDaMeta(): Promise<AppDaMetaEmVigor> {
+export async function appDaMetaComOrigem(): Promise<AppDaMetaComOrigem> {
   const memo = globalThis.__memoDoAppDaMeta;
   if (memo && memo.expiraEm > Date.now()) return memo.valor;
 
@@ -193,13 +197,27 @@ export async function appDaMeta(): Promise<AppDaMetaEmVigor> {
   // e morrendo em 401, por até TTL_MS inteiros, atrás de um toast verde. Mesma
   // guarda, e mesmo comentário alongado, de `marcaDaInstalacao` (#2795).
   const geracao = globalThis.__geracaoDoAppDaMeta ?? 0;
-  const valor = (await parDoBanco(await linhaDoBanco())) ?? appDaMetaDoAmbiente();
+  const doBanco = await parDoBanco(await linhaDoBanco());
+  const valor: AppDaMetaComOrigem = doBanco
+    ? { ...doBanco, origem: "banco" }
+    : (() => {
+        const doEnv = appDaMetaDoAmbiente();
+        return {
+          ...doEnv,
+          origem: doEnv.appSecret || doEnv.verifyToken ? "ambiente" : null,
+        };
+      })();
   // Só memoiza quem não perdeu uma escrita no meio do caminho — a leitura em
   // voo devolve o valor velho a quem a chamou, mas não o reinstala no memo.
   if ((globalThis.__geracaoDoAppDaMeta ?? 0) === geracao) {
     globalThis.__memoDoAppDaMeta = { valor, expiraEm: Date.now() + TTL_MS };
   }
   return valor;
+}
+
+export async function appDaMeta(): Promise<AppDaMetaEmVigor> {
+  const { appSecret, verifyToken } = await appDaMetaComOrigem();
+  return { appSecret, verifyToken };
 }
 
 /**
