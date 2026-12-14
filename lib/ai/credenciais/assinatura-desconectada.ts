@@ -151,7 +151,7 @@ export function corpoDoAvisoDeAssinatura(recusa: string, idioma: Idioma = "pt-BR
     ) +
     "\n\n" +
     traduzir(
-      "Para voltar: reconecte a conta em IA › Credenciais. Este aviso se fecha sozinho quando o login voltar.",
+      "Para voltar: solicite ao administrador da plataforma que revise a credencial global em Admin › IA Global. Este aviso se fecha sozinho quando o serviço voltar.",
       idioma,
     )
   );
@@ -206,7 +206,7 @@ export function corpoDoAvisoDaIaFora(
     ) +
     "\n\n" +
     t(
-      "Para voltar: reconecte a conta em IA › Credenciais e confira a chave de reserva em Agente de IA › Provedores. " +
+      "Para voltar: solicite ao administrador da plataforma que revise as credenciais em Admin › IA Global. " +
         "Este aviso se fecha sozinho quando uma chamada de IA voltar a passar.",
     )
   );

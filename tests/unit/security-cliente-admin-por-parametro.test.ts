@@ -298,32 +298,14 @@ describe("registrarWebhookDaSessao — a escrita do desfecho presa ao tenant", (
   });
 });
 
-describe("lerBaseUrlDaCredencial — o SELECT preso ao tenant", () => {
-  const linhasDaCredencial = () => ({
-    ai_provider_credentials: [
-      { id: CREDENCIAL, organization_id: ORG, base_url: " https://llm.exemplo.com/v1 " },
-    ],
-  });
-
-  it("lê a credencial pelo id E pela organização, e devolve o endereço gravado", async () => {
-    const banco = bancoFalso(linhasDaCredencial());
+describe("lerBaseUrlDaCredencial — legado BYOK aposentado", () => {
+  it("não consulta tabela legada ai_provider_credentials e devolve undefined", async () => {
+    const banco = bancoFalso({});
 
     const url = await lerBaseUrlDaCredencial(banco.cliente, CREDENCIAL, ORG);
 
-    expect(url).toBe("https://llm.exemplo.com/v1");
-
-    const leitura = chamadaUnica(banco, "ai_provider_credentials", "select");
-    expect(leitura.colunas).toContain("base_url");
-    expect(valoresDe(leitura, "id")).toEqual([CREDENCIAL]);
-    expect(valoresDe(leitura, "organization_id")).toEqual([ORG]);
-  });
-
-  it("organização diferente não encontra a credencial — o filtro é aplicado, não só escrito", async () => {
-    const banco = bancoFalso(linhasDaCredencial());
-
-    // O dublê devolve linhas filtradas: sem o `.eq("organization_id", …)` na
-    // consulta real, a linha de ORG apareceria e a resposta seria a URL.
-    await expect(lerBaseUrlDaCredencial(banco.cliente, CREDENCIAL, OUTRA_ORG)).resolves.toBeUndefined();
+    expect(url).toBeUndefined();
+    expect(banco.chamadas).toHaveLength(0);
   });
 });
 

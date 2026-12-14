@@ -59,7 +59,7 @@ describe("aviso de chave de IA no boot", () => {
 
     expect(aviso).toBeDefined();
     expect(aviso).toContain("no ambiente");
-    expect(aviso).toContain("IA › Credenciais");
+    expect(aviso).toContain("Admin › IA Global");
     expect(aviso).not.toContain("o agente vai pular toda resposta");
     expect(aviso).not.toContain("ai_gateway_key_missing");
   });

@@ -282,4 +282,26 @@ export const TEXTOS_IA_GLOBAL: Record<string, { es: string }> = {
   "Personalize apenas se quiser um modelo separado para classificador rápido (Jev), embeddings, transcrição de áudio ou pontos avançados.": {
     es: "Personaliza solo si quieres un modelo separado para clasificador rápido (Jev), embeddings, transcripción de audio o puntos avanzados.",
   },
+  "Admin › IA Global": { es: "Admin › IA Global" },
+  "Provedor indisponível: peça ao administrador da plataforma para revisar em Admin › IA Global.": {
+    es: "Proveedor no disponible: pide al administrador de la plataforma revisar en Admin › IA Global.",
+  },
+  "Não consegui listar os modelos do provedor. Solicite ao administrador da plataforma uma revisão em Admin › IA Global.": {
+    es: "No se pudieron listar los modelos del proveedor. Solicita al administrador de la plataforma una revisión en Admin › IA Global.",
+  },
+  "As causas mais comuns são a chave global sem saldo ou o modelo indisponível. Peça ao administrador da plataforma para conferir em": {
+    es: "Las causas más comunes son la clave global sin saldo o el modelo no disponible. Pide al administrador de la plataforma revisar en",
+  },
+  "e tente novamente — o que você montou está salvo.": {
+    es: "e intenta de nuevo — lo que armaste está guardado.",
+  },
+  "Solicite ao administrador da plataforma que cadastre uma chave global do Google em Admin › IA Global antes de trocar.": {
+    es: "Solicita al administrador de la plataforma que registre una clave global de Google en Admin › IA Global antes de cambiar.",
+  },
+  "Solicite ao administrador da plataforma que cadastre uma chave global da OpenAI em Admin › IA Global antes de trocar.": {
+    es: "Solicita al administrador de la plataforma que registre una clave global de OpenAI en Admin › IA Global antes de cambiar.",
+  },
+  "Sem a IA principal disponível, o Jev não escolhe o agente sozinho: ela cobre quando ele falha ou fica em dúvida. Peça ao administrador da plataforma para configurar um provedor em Admin › IA Global.": {
+    es: "Sin la IA principal disponible, Jev no elige al agente solo: esta cubre cuando falla o duda. Pide al administrador de la plataforma configurar un proveedor en Admin › IA Global.",
+  },
 };

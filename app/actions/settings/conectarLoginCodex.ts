@@ -229,31 +229,8 @@ export async function desconectarLoginCodexAgora(): Promise<DesconectarLoginCode
   if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
 
   const admin = createAdminClient();
-  const { data: linha } = await admin
-    .from("ai_provider_credentials")
-    .select("id")
-    .eq("organization_id", activeOrg.orgId)
-    .eq("provider", "openai-assinatura")
-    .eq("is_active", true)
-    .maybeSingle();
-
   const apagou = await desconectarLoginCodex({ admin, orgId: activeOrg.orgId });
   if (!apagou) return { ok: false, error: "banco" };
-
-  if (linha?.id) {
-    const hdrs = await headers();
-    await audit({
-      action: "ai.login_codex_desconectado",
-      actorUserId: authUser.id,
-      organizationId: activeOrg.orgId,
-      resourceType: "ai_provider_credential",
-      resourceId: linha.id,
-      metadata: { provedor: "openai-assinatura" },
-      requestId: hdrs.get("x-request-id"),
-      ip: ipDoCliente(hdrs),
-      userAgent: hdrs.get("user-agent"),
-    });
-  }
 
   return { ok: true };
 }

@@ -30,6 +30,7 @@ export async function provarTranscricaoOpenRouter(page: Page, info: TestInfo): P
   fs.mkdirSync(evidence, { recursive: true });
   let usuario = "";
   let orgId = "";
+  let platCredId = "";
   try {
     const { data: criada, error: eUsuario } = await admin.auth.admin.createUser({
       email, password: senha, email_confirm: true,
@@ -53,14 +54,15 @@ export async function provarTranscricaoOpenRouter(page: Page, info: TestInfo): P
     });
     if (eVinculo) throw new Error("fixture_stt_vinculo_manager");
     const cifrada = encryptKey("e2e-openrouter-sem-provedor-pago-3408");
-    // Fixture cifrada pelo helper real. guardarCredencial validaria na rede pública.
-    const { error: eCredencial } = await admin.from("ai_provider_credentials").insert({
-      organization_id: orgId, provider: "openrouter", label: "Fornecedor sintético de áudio",
-      api_key_encrypted: bufToBytea(cifrada.ciphertext), api_key_iv: bufToBytea(cifrada.iv),
-      api_key_tag: bufToBytea(cifrada.tag), api_key_last4: cifrada.last4,
-      is_active: true, created_by: usuario, validated_at: new Date().toISOString(),
-    });
-    if (eCredencial) throw new Error("fixture_stt_credencial");
+    // Fixture cifrada inserida no painel global do operador (`platform_ai_credentials`).
+    const { data: platCred, error: eCredencial } = await admin.from("platform_ai_credentials").insert({
+      provider: "openrouter", label: `Fornecedor sintético E2E ${sufixo}`,
+      encrypted_api_key: bufToBytea(cifrada.ciphertext), iv: bufToBytea(cifrada.iv),
+      tag: bufToBytea(cifrada.tag), api_key_last4: cifrada.last4,
+      is_active: true, validated_at: new Date().toISOString(),
+    }).select("id").single();
+    if (eCredencial || !platCred) throw new Error("fixture_stt_credencial");
+    platCredId = platCred.id;
     const { data: canal, error: eCanal } = await admin.from("channel_sessions").insert({
       organization_id: orgId, waha_session_name: `e2e-stt-3408-${sufixo}`,
       display_name: "Canal sintético de áudio", status: "WORKING", webhook_secret_encrypted: "\\x00",
@@ -97,27 +99,24 @@ export async function provarTranscricaoOpenRouter(page: Page, info: TestInfo): P
     });
     await info.attach("contrato real com fornecedor sintético", { path: recibo, contentType: "application/json" });
 
-    // Manager pode LER o anúncio; editar provedores continua exigindo admin/MFA.
+    // BYOK por empresa removido (#20): tenant manager não encontra /app/ai/providers.
     await page.context().clearCookies();
     await page.goto("/login");
     await page.locator("#email").fill(email);
     await page.locator("#password").fill(senha);
     await page.getByRole("button", { name: "Entrar", exact: true }).click();
     await page.waitForURL(/\/app\//);
-    await page.goto("/app/ai/providers");
-    await expect(page.getByTestId("painel-de-provedores")).toBeVisible();
-    await page.getByTestId("avancado-perceber").click();
-    const cartao = page.getByTestId(`ponto-${PONTO_TRANSCRICAO_DE_AUDIO}`);
-    await expect(cartao).toBeVisible();
-    await expect(cartao).toContainText("openai/whisper-large-v3");
-    await expect(page.getByTestId(`origem-${PONTO_TRANSCRICAO_DE_AUDIO}`)).toContainText(
-      "o provedor de conversa desta organização é a OpenRouter, que transcreve na própria API com a mesma chave",
-    );
-    await expect(page.getByTestId(`provider-${PONTO_TRANSCRICAO_DE_AUDIO}`)).toHaveCount(0);
-    await cartao.scrollIntoViewIfNeeded();
+    const resProv = await page.goto("/app/ai/providers");
+    expect(resProv === null || resProv.status() === 404 || !page.url().endsWith("/app/ai/providers")).toBe(true);
     await page.screenshot({ path: path.join(evidence, "anuncio-da-transcricao.png") });
   } finally {
     let falhouLimpeza = false;
+    if (platCredId) {
+      try {
+        const { error } = await admin.from("platform_ai_credentials").delete().eq("id", platCredId);
+        falhouLimpeza ||= error !== null;
+      } catch { falhouLimpeza = true; }
+    }
     if (orgId) {
       try {
         const { data: mensagens, error } = await admin.from("messages").select("media_storage_path").eq("organization_id", orgId);

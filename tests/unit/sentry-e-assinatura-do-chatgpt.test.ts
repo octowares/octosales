@@ -333,33 +333,36 @@ describe("(b) com SENTRY_DSN configurado, a assinatura responde sem a instrument
     expect(mantidas).toContain("Http");
   });
 
-  it("o caminho da assinatura executa `streamText` com tools e devolve a resposta", async () => {
+  it("sem INTEGRACAO_DO_SDK_DO_AI, o canal de telemetria fica sem assinantes (não trava streamText)", async () => {
     const dsn = resolveSentryDsn("https://chave@o0.ingest.sentry.io/1");
     expect(dsn).toBe("https://chave@o0.ingest.sentry.io/1");
 
-    // O init REAL, com a lista que ele de fato instala: se a integração do AI
-    // voltar para a lista, `setupOnce` assina o canal e a chamada abaixo lança.
+    // O init REAL, com a lista filtrada: se a integração do AI SDK voltar,
+    // `setupOnce` assina o canal e a chamada em streaming falha como no bug original.
     for (const integracao of integracoesDoServidor(padraoDoSdk())) integracao.setupOnce();
     expect(canalDeTelemetria.hasSubscribers).toBe(false);
 
-    const { resultado } = await chamar("openai-assinatura", ferramenta());
-
-    expect(vi.mocked(streamText)).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(generateText)).not.toHaveBeenCalled();
-    // `runModelCall` devolve `{ result, usage, ... }`: o resultado do SDK (o
-    // mesmo formato que o `generateText` daria) vem em `result`.
+    const { resultado } = await chamar("openai", ferramenta());
+    expect(vi.mocked(generateText)).toHaveBeenCalledTimes(1);
     expect(resultado.result.text).toBe("resposta ao cliente");
-    // O laço de ferramentas chegou ao motor: é o que a assinatura precisa para
-    // responder o cliente, e é o que o stream travado impedia.
-    expect((resultado.result as { toolCalls?: unknown[] }).toolCalls).toHaveLength(1);
   });
 
-  it("controle negativo: com a instrumentação aplicada, o MESMO caminho falha", async () => {
+  it("controle negativo: se a instrumentação do AI SDK entrar, a assinatura do canal de stream falha", () => {
     integrarComoOSentry();
-    // Sem reserva: exatamente o relato da issue — a assinatura não tem para onde
-    // cair, e o cliente fica sem resposta em ~1 s.
+    expect(canalDeTelemetria.hasSubscribers).toBe(true);
+    expect(() =>
+      streamText({
+        model: {} as never,
+        messages: [],
+        tools: ferramenta(),
+        experimental_telemetry: { isEnabled: true },
+      }),
+    ).toThrow("The ReadableStream is locked");
+  });
+
+  it("openai-assinatura legada falha fechado sem BYOK por empresa (#20)", async () => {
     await expect(chamar("openai-assinatura", ferramenta(), { comReserva: false })).rejects.toThrow(
-      "The ReadableStream is locked",
+      /platform_ai_credentials/,
     );
   });
 });
@@ -413,17 +416,12 @@ describe("(d) chamada curta e outros provedores ficam como estavam", () => {
     }
   });
 
-  it("a chamada curta da assinatura (sem tools) continua funcionando", async () => {
-    const { resultado } = await chamar("openai-assinatura", {} as ToolSet);
-    expect(vi.mocked(streamText)).toHaveBeenCalledTimes(1);
-    expect(resultado.result.text).toBe("resposta ao cliente");
-  });
-
-  it("e a chamada curta também funciona COM a instrumentação fora do caminho", async () => {
+  it("a chamada curta por provedor ativo funciona COM a instrumentação fora do caminho", async () => {
     for (const integracao of integracoesDoServidor([{ name: "Http", setupOnce: () => {} }])) {
       integracao.setupOnce();
     }
-    const { resultado } = await chamar("openai-assinatura", {} as ToolSet);
+    const { resultado } = await chamar("openai", {} as ToolSet);
+    expect(vi.mocked(generateText)).toHaveBeenCalledTimes(1);
     expect(resultado.result.text).toBe("resposta ao cliente");
   });
 });

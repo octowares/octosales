@@ -335,7 +335,7 @@ export function clausulaDeTransferenciaInternacional(
   if (idsAtivos === null) {
     return (
       "Não foi possível confirmar agora, pelo banco desta instalação, quais provedores de " +
-      "inteligência artificial estão ativos; a lista corrente está em Agente de IA › Credenciais. " +
+      "inteligência artificial estão ativos; a configuração corrente é gerenciada pelo operador em Admin › IA Global. " +
       "O CRM e o banco ficam no servidor do operador, no Brasil. Você, como controlador, deve " +
       "indicar na sua política o mecanismo de transferência que adota (Resolução CD/ANPD nº 19/2024)."
     );

@@ -67,12 +67,12 @@ function avisoDaFalha(
   if (!erro) return null;
   if (provider === PROVEDOR_POR_ASSINATURA && erro instanceof ApiError) {
     if (erro.status === 409) {
-      return t("Conecte a assinatura do ChatGPT em IA › Credenciais para listar os modelos.");
+      return t("Provedor indisponível: peça ao administrador da plataforma para revisar em Admin › IA Global.");
     }
     if (erro.status === 502) {
       const motivo = erro.details?.motivo;
       const frase = t(
-        "Não consegui listar os modelos da assinatura do ChatGPT. A conta continua conectada; tente de novo ou reconecte-a em IA › Credenciais.",
+        "Não consegui listar os modelos do provedor. Solicite ao administrador da plataforma uma revisão em Admin › IA Global.",
       );
       return typeof motivo === "string" ? `${frase} (${motivo})` : frase;
     }

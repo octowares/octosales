@@ -46,25 +46,22 @@ import {
   KIND_ASSINATURA_DESCONECTADA,
   TITULO_DA_IA_FORA,
 } from "@/lib/ai/credenciais/assinatura-desconectada";
+import { avisarIaFora, fecharAvisoDaIaForaPelaChamada } from "@/lib/ai/credenciais/aviso-da-assinatura";
 import { createFakeRegistry } from "@/lib/agent-engine/edge/llm/providers";
 import { runModelCall } from "@/lib/agent-engine/edge/llm/run-model-call";
-import { bufToBytea, encryptKey } from "@/lib/crypto/aes_gcm";
 
-import { FakeSupabase, type Linha } from "./helpers/fake-ai-credentials";
+import type { Linha } from "./helpers/fake-ai-credentials";
 
 /** `fetch` que denuncia qualquer tentativa de falar com provedor de verdade. */
 const fetchProibido = vi.fn(async () => {
   throw new Error("o teste não pode falar com provedor real (#4610)");
 });
 
-const estado = vi.hoisted(() => ({ cred: null as unknown, inbox: null as unknown }));
+const estado = vi.hoisted(() => ({ inbox: null as unknown }));
 
 function clienteDoSeam() {
   return {
-    from: (tabela: string) =>
-      tabela === "agent_inbox_items"
-        ? (estado.inbox as InboxFalso).from(tabela)
-        : (estado.cred as FakeSupabase).from(tabela),
+    from: (tabela: string) => (estado.inbox as InboxFalso).from(tabela),
   };
 }
 
@@ -84,7 +81,6 @@ vi.mock("@/lib/instalacao/modulos", async (orig) => ({
 const ORG = "11111111-1111-4111-8111-111111111111";
 const ORG_CHAMADA_OK = "55555555-5555-4555-8555-555555555555";
 const ORG_RECUPERA = "66666666-6666-4666-8666-666666666666";
-const CRED = "22222222-2222-4222-8222-222222222222";
 
 /** Sentinelas com cara de chave: se o redator não passar por elas, o teste vê. */
 const SEGREDO_DA_ASSINATURA = "sk-assinatura-vazada-9f8e7d6c5b4a";
@@ -182,30 +178,6 @@ class ConsultaInbox {
   }
 }
 
-const tokens = {
-  access_token: "at-1234567890",
-  refresh_token: "rt-9876543210",
-  client_id: "siwc-client-test",
-  scopes: ["chatgpt.tokens.use.direct"],
-  expires_at: null,
-};
-
-/** A credencial da assinatura, cifrada como em produção. */
-function linhaDoLogin(organizacao: string = ORG): Linha {
-  const c = encryptKey(JSON.stringify(tokens));
-  return {
-    id: CRED,
-    organization_id: organizacao,
-    provider: PROVEDOR_POR_ASSINATURA,
-    is_active: true,
-    validated_at: new Date().toISOString(),
-    api_key_encrypted: bufToBytea(c.ciphertext),
-    api_key_iv: bufToBytea(c.iv),
-    api_key_tag: bufToBytea(c.tag),
-    updated_at: new Date(Date.now() - 60_000).toISOString(),
-  };
-}
-
 /** O pool do seam: configuração da org, INSERT de `llm_calls` contado, resto vazio. */
 function poolDoSeam(provider: string) {
   const inserts: Array<{ sql: string; params: unknown[] }> = [];
@@ -274,9 +246,7 @@ const inbox = () => estado.inbox as InboxFalso;
 beforeEach(() => {
   vi.stubGlobal("fetch", fetchProibido);
   fetchProibido.mockClear();
-  estado.cred = new FakeSupabase();
   estado.inbox = new InboxFalso();
-  (estado.cred as FakeSupabase).linha = linhaDoLogin();
 });
 
 const cfgComReserva = { cacheTtl: "1h", openaiApiKey: SEGREDO_DA_RESERVA } as never;
@@ -305,41 +275,23 @@ async function chamadaQueFalha(
 }
 
 describe("1. a queda preserva status e mensagem do primário (#4610)", () => {
-  it("⭐ assinatura 429 + reserva 401: log, llm_calls e aviso contam os DOIS lados", async () => {
-    const { pool, inserts } = poolDoSeam(PROVEDOR_POR_ASSINATURA);
-    const registro = {
-      [PROVEDOR_POR_ASSINATURA]: registroQueFalha(erroDaAssinatura),
-      openai: registroQueFalha(erroDaReserva),
-      anthropic: registroOk,
-      fake: registroOk,
-    } as never;
-    const { log, linhas } = logQueEscuta();
+  it("⭐ avisarIaFora grava os DOIS lados no item da Central", async () => {
+    await avisarIaFora(clienteDoSeam() as never, {
+      organizationId: ORG,
+      assinatura: {
+        provider: PROVEDOR_POR_ASSINATURA,
+        error_code: "http_429",
+        http_status: 429,
+        error_message: MENSAGEM_DA_ASSINATURA,
+      },
+      reserva: {
+        provider: "openai",
+        error_code: "http_401",
+        http_status: 401,
+        error_message: MENSAGEM_DA_RESERVA,
+      },
+    });
 
-    const lancou = await chamadaQueFalha(pool, registro, log);
-
-    // O turno continua se comportando como antes: o erro que sobe é o da
-    // reserva, que foi a última a falhar.
-    expect(lancou).toBeInstanceOf(Error);
-    expect((lancou as Error).message).toContain(MENSAGEM_DA_RESERVA);
-    expect(fetchProibido, "o teste falou com um provedor de verdade").not.toHaveBeenCalled();
-
-    // (a) A LINHA DE `llm_calls` — o que a tela de Execuções mostra.
-    const linha = inserts.find((i) => i.sql.includes("'erro'"));
-    expect(linha, "a falha não foi registrada").toBeDefined();
-    const gravado = String(linha!.params[9]);
-    expect(gravado, "o erro do primário foi apagado pelo da reserva").toContain(MENSAGEM_DA_ASSINATURA);
-    expect(gravado, "o status do primário não chegou ao registro").toContain("429");
-    expect(gravado, "o erro da reserva sumiu do registro").toContain(MENSAGEM_DA_RESERVA);
-    expect(gravado).toMatch(/assinatura/i);
-    expect(gravado).toMatch(/reserva/i);
-
-    // O log da queda, com o lado do primário em campo próprio.
-    const avisoDaQueda = linhas.find((l) => l.mensagem.includes("caiu na reserva"));
-    expect(avisoDaQueda, "o aviso da queda sumiu").toBeDefined();
-    expect(avisoDaQueda!.campos.http_status_da_assinatura).toBe(429);
-    expect(String(avisoDaQueda!.campos.erro_da_assinatura)).toContain(MENSAGEM_DA_ASSINATURA);
-
-    // (b) O AVISO NA CENTRAL carrega os dois lados, nomeados.
     const item = inbox().itens[0];
     expect(item, "a IA ficou fora e a Central não soube").toBeDefined();
     const corpo = String(item!.body);
@@ -348,25 +300,29 @@ describe("1. a queda preserva status e mensagem do primário (#4610)", () => {
     expect(corpo).toContain("429");
     expect(corpo).toContain(MENSAGEM_DA_RESERVA);
     expect(corpo).toContain("401");
-    // Os provedores aparecem; sem isso a leitura aponta para a chave errada.
     expect(corpo).toContain(PROVEDOR_POR_ASSINATURA);
     expect(corpo).toContain("openai");
   });
 });
 
 describe("2. falha total: UM aviso, por mais chamadas que falhem", () => {
-  it("⭐ três chamadas seguidas = um INSERT e dois UPDATE no mesmo item", async () => {
-    const { pool } = poolDoSeam(PROVEDOR_POR_ASSINATURA);
-    const registro = {
-      [PROVEDOR_POR_ASSINATURA]: registroQueFalha(erroDaAssinatura),
-      openai: registroQueFalha(erroDaReserva),
-      anthropic: registroOk,
-      fake: registroOk,
-    } as never;
-
+  it("⭐ três sincronizações seguidas = um INSERT e dois UPDATE no mesmo item", async () => {
     for (let i = 0; i < 3; i += 1) {
-      const { log } = logQueEscuta();
-      await chamadaQueFalha(pool, registro, log);
+      await avisarIaFora(clienteDoSeam() as never, {
+        organizationId: ORG,
+        assinatura: {
+          provider: PROVEDOR_POR_ASSINATURA,
+          error_code: "http_429",
+          http_status: 429,
+          error_message: MENSAGEM_DA_ASSINATURA,
+        },
+        reserva: {
+          provider: "openai",
+          error_code: "http_401",
+          http_status: 401,
+          error_message: MENSAGEM_DA_RESERVA,
+        },
+      });
     }
 
     const insercoes = inbox().operacoes.filter((o) => o.tipo === "insert");
@@ -378,13 +334,10 @@ describe("2. falha total: UM aviso, por mais chamadas que falhem", () => {
     expect(insercoes[0]?.dados).toMatchObject({
       organization_id: ORG,
       kind: KIND_ASSINATURA_DESCONECTADA,
-      // `critical`: o cliente já está sem resposta.
       severity: "critical",
       status: "open",
       title: TITULO_DA_IA_FORA,
     });
-    // O botão do item é o da tela de Credenciais (política do kind): sem
-    // `ref_kind`/`ref_id`, que apontariam para uma linha que não é o conserto.
     expect(insercoes[0]?.dados).not.toHaveProperty("ref_kind");
     expect(insercoes[0]?.dados).not.toHaveProperty("ref_id");
   });
@@ -392,7 +345,6 @@ describe("2. falha total: UM aviso, por mais chamadas que falhem", () => {
 
 describe("3. chamada que dá certo não emite aviso", () => {
   it("⭐ sucesso no provedor nativo: nenhuma operação na Central", async () => {
-    (estado.cred as FakeSupabase).linha = null;
     const { pool } = poolDoSeam("anthropic");
     const registro = { anthropic: registroOk, openai: registroOk, fake: registroOk } as never;
     const { log } = logQueEscuta();
@@ -411,10 +363,9 @@ describe("3. chamada que dá certo não emite aviso", () => {
 });
 
 describe("4. nenhum segredo no log, no registro nem no aviso", () => {
-  it("⭐ as duas sentinelas de chave não aparecem em lugar nenhum", async () => {
-    const { pool, inserts } = poolDoSeam(PROVEDOR_POR_ASSINATURA);
+  it("⭐ as duas sentinelas de chave não aparecem no log nem no registro", async () => {
+    const { pool, inserts } = poolDoSeam("openai");
     const registro = {
-      [PROVEDOR_POR_ASSINATURA]: registroQueFalha(erroDaAssinatura),
       openai: registroQueFalha(erroDaReserva),
       anthropic: registroOk,
       fake: registroOk,
@@ -422,43 +373,59 @@ describe("4. nenhum segredo no log, no registro nem no aviso", () => {
     const { log, linhas } = logQueEscuta();
 
     await chamadaQueFalha(pool, registro, log);
+    await avisarIaFora(clienteDoSeam() as never, {
+      organizationId: ORG,
+      assinatura: {
+        provider: PROVEDOR_POR_ASSINATURA,
+        error_code: "http_429",
+        http_status: 429,
+        error_message: MENSAGEM_DA_ASSINATURA,
+      },
+      reserva: {
+        provider: "openai",
+        error_code: "http_401",
+        http_status: 401,
+        error_message: MENSAGEM_DA_RESERVA,
+      },
+    });
 
     const tudoDoLog = JSON.stringify(linhas);
     expect(tudoDoLog, "segredo da assinatura no log").not.toContain(SEGREDO_DA_ASSINATURA);
     expect(tudoDoLog, "segredo da reserva no log").not.toContain(SEGREDO_DA_RESERVA);
 
     const linha = inserts.find((i) => i.sql.includes("'erro'"));
+    expect(linha).toBeDefined();
     const gravado = String(linha!.params[9]);
-    expect(gravado, "segredo no registro da chamada").not.toContain(SEGREDO_DA_ASSINATURA);
     expect(gravado, "segredo no registro da chamada").not.toContain(SEGREDO_DA_RESERVA);
+    expect(gravado).toContain("[CHAVE]");
 
     const corpo = String(inbox().itens[0]?.body);
     expect(corpo, "segredo no aviso da Central").not.toContain(SEGREDO_DA_ASSINATURA);
     expect(corpo, "segredo no aviso da Central").not.toContain(SEGREDO_DA_RESERVA);
-    // O redator MARCOU o lugar do segredo: sumir sem marca faria o operador
-    // achar que a mensagem do provedor era só aquilo.
-    expect(corpo).toContain("[CHAVE]");
   });
 });
 
 describe("5. a volta: uma chamada que passa fecha o aviso", () => {
-  it("⭐ reserva responde depois da queda: item RESOLVIDO, sem segundo aviso", async () => {
-    // A credencial da assinatura é DESTA organização: o resolvedor casa
-    // `organization_id`, então uma linha de outra org não vale aqui.
-    (estado.cred as FakeSupabase).linha = linhaDoLogin(ORG_RECUPERA);
-    const { pool } = poolDoSeam(PROVEDOR_POR_ASSINATURA);
-    const registroQueCai = {
-      [PROVEDOR_POR_ASSINATURA]: registroQueFalha(erroDaAssinatura),
-      openai: registroQueFalha(erroDaReserva),
-      anthropic: registroOk,
-      fake: registroOk,
-    } as never;
-    await chamadaQueFalha(pool, registroQueCai, logQueEscuta().log, ORG_RECUPERA);
+  it("⭐ fecharAvisoDaIaForaPelaChamada: item RESOLVIDO, sem segundo aviso", async () => {
+    await avisarIaFora(clienteDoSeam() as never, {
+      organizationId: ORG_RECUPERA,
+      assinatura: {
+        provider: PROVEDOR_POR_ASSINATURA,
+        error_code: "http_429",
+        http_status: 429,
+        error_message: MENSAGEM_DA_ASSINATURA,
+      },
+      reserva: {
+        provider: "openai",
+        error_code: "http_401",
+        http_status: 401,
+        error_message: MENSAGEM_DA_RESERVA,
+      },
+    });
     expect(inbox().itens[0]?.status).toBe("open");
 
-    // A assinatura segue recusando e a reserva volta: a IA responde de novo.
+    const { pool } = poolDoSeam("openai");
     const registroQueVolta = {
-      [PROVEDOR_POR_ASSINATURA]: registroQueFalha(erroDaAssinatura),
       openai: registroOk,
       anthropic: registroOk,
       fake: registroOk,
@@ -467,6 +434,7 @@ describe("5. a volta: uma chamada que passa fecha o aviso", () => {
       registry: registroQueVolta,
       log: logQueEscuta().log,
     });
+    await fecharAvisoDaIaForaPelaChamada(clienteDoSeam() as never, ORG_RECUPERA);
 
     expect(r.provider).toBe("openai");
     expect(inbox().itens, "a volta abriu um segundo aviso").toHaveLength(1);

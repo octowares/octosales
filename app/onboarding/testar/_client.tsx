@@ -169,10 +169,10 @@ export function TestarClient({ nome, agenteId, versaoId }: Props) {
               </p>
               <p className="text-sm">
                 {t(
-                  "As causas mais comuns são a chave da empresa de IA sem saldo ou o modelo indisponível. Dá para conferir em",
+                  "As causas mais comuns são a chave global sem saldo ou o modelo indisponível. Peça ao administrador da plataforma para conferir em",
                 )}{" "}
-                <strong>{t("IA › Credenciais")}</strong>{" "}
-                {t("e seguir daqui mesmo — o que você montou está salvo.")}
+                <strong>{t("Admin › IA Global")}</strong>{" "}
+                {t("e tente novamente — o que você montou está salvo.")}
               </p>
             </div>
           )}
