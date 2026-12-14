@@ -45,6 +45,9 @@ async function run(): Promise<void> {
   const aesMod = await loadModule<typeof import("../lib/crypto/aes_gcm")>(
     "lib/crypto/aes_gcm.ts",
   );
+  const credsMod = await loadModule<typeof import("../lib/ai/plataforma/credenciais")>(
+    "lib/ai/plataforma/credenciais.ts",
+  );
 
   // 1. EXHAUSTIVE PRECEDENCE MODEL: 3^4 = 81 states for a subscribed plan + 9 states without plan + distraction rows.
   //    Order invariant: plan_purpose > plan_default > global_purpose > global_default > null
@@ -240,8 +243,74 @@ async function run(): Promise<void> {
     }
   }
 
+  // 5. PLATFORM CREDENTIALS RESOLVER (`resolverCredencialAtivaDaPlataforma`)
+  const corruptTag = Buffer.from(enc.tag);
+  corruptTag[0] = corruptTag[0]! ^ 0xff;
+  const corruptPool = {
+    query: async (_sql: string) => {
+      if (!_sql.includes("validated_at is not null") || !_sql.includes("is_active = true")) {
+        fail("creds_sql_guard", "SQL query omitted is_active or validated_at guard");
+      }
+      return {
+        rows: [
+          {
+            id: "cred-bad",
+            provider: "openai",
+            label: "Bad Tag",
+            api_key_encrypted: enc.ciphertext,
+            api_key_iv: enc.iv,
+            api_key_tag: corruptTag,
+            base_url: null,
+            validated_at: now,
+            models_available: ["gpt-5-mini"],
+            is_active: true,
+          },
+        ],
+      };
+    },
+  };
+  const rejectedCorrupt = await credsMod.resolverCredencialAtivaDaPlataforma({
+    pool: corruptPool,
+    provider: "openai",
+  });
+  if (rejectedCorrupt !== null) {
+    fail("creds_corrupt_decrypt", "corrupt AES tag was not fail-closed");
+  }
+
+  const validPool = {
+    query: async () => ({
+      rows: [
+        {
+          id: "cred-ok",
+          provider: "openai",
+          label: "Prod OpenAI",
+          api_key_encrypted: aesMod.bufToBytea(enc.ciphertext),
+          api_key_iv: aesMod.bufToBytea(enc.iv),
+          api_key_tag: aesMod.bufToBytea(enc.tag),
+          base_url: null,
+          validated_at: now,
+          models_available: ["gpt-5-mini"],
+          is_active: true,
+        },
+      ],
+    }),
+  };
+  const okCred = await credsMod.resolverCredencialAtivaDaPlataforma({
+    pool: validPool,
+    provider: "openai",
+  });
+  if (!okCred || okCred.apiKey !== plaintext || okCred.id !== "cred-ok") {
+    fail("creds_valid_decrypt", "valid platform credential did not decrypt cleanly");
+  }
+  const missingTarget = await credsMod.resolverCredencialAtivaDaPlataforma({
+    pool: validPool,
+  });
+  if (missingTarget !== null) {
+    fail("creds_missing_target", "empty provider and credentialId did not return null");
+  }
+
   console.log(
-    `BOUNDED pass: checked ${checkedStates} precedence states, ${groupPurposes.length} group purposes, ${validRules.length} guardrail kinds, AES-GCM redaction, and retired tenant BYOK 410/removal invariants.`,
+    `BOUNDED pass: checked ${checkedStates} precedence states, ${groupPurposes.length} group purposes, ${validRules.length} guardrail kinds, AES-GCM redaction, platform credentials fail-closed decrypt, and retired tenant BYOK invariants.`,
   );
 }
 
