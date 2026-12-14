@@ -410,6 +410,12 @@ export function AdminAiDefaultsClient({ initialDefaults, initialPlaybook }: Prop
                 <Input
                   value={newRulePattern}
                   onChange={(e) => setNewRulePattern(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      addDeclarativeRule();
+                    }
+                  }}
                   placeholder={t("Ex.: desconto vitalício ou entrega garantida em 2h")}
                 />
                 <Button type="button" variant="outline" onClick={addDeclarativeRule}>
@@ -422,9 +428,9 @@ export function AdminAiDefaultsClient({ initialDefaults, initialPlaybook }: Prop
                   {defaults.default_guardrails.map((rule, idx) => (
                     <li
                       key={`${rule.kind}-${idx}`}
-                      className="flex items-center justify-between rounded-md border px-3 py-1.5 text-xs"
+                      className="flex items-center justify-between gap-2 rounded-md border px-3 py-1.5 text-xs"
                     >
-                      <span>
+                      <span className="min-w-0 flex-1 break-all">
                         <Badge variant="outline" className="mr-2">
                           {rule.kind}
                         </Badge>

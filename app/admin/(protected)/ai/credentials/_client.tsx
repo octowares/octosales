@@ -283,9 +283,9 @@ export function AdminAiCredentialsClient({ initialCredentials }: Props) {
               return (
                 <Card key={cred.id} className={!cred.is_active ? "opacity-70" : undefined}>
                   <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="space-y-1.5">
+                    <div className="min-w-0 space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-medium">{cred.label}</span>
+                        <span className="break-words font-medium">{cred.label}</span>
                         <Badge variant="outline">{rotuloDoProvedorDaPlataforma(cred.provider)}</Badge>
                         <code className="rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
                           ••••{cred.api_key_last4}
@@ -309,7 +309,7 @@ export function AdminAiCredentialsClient({ initialCredentials }: Props) {
                           {cred.models_available.length} {t("modelos disponíveis")}
                         </span>
                         {cred.base_url ? (
-                          <span>
+                          <span className="break-all">
                             {t("Endpoint:")} {cred.base_url}
                           </span>
                         ) : null}

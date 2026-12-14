@@ -194,8 +194,8 @@
     },
     {
       "id": "conhecimento-cadastrar-a-chave",
-      "titulo": "Cadastrar a chave que prepara o material",
-      "objetivo": "Saber de onde vem a chave de embedding e cadastrá-la sem sair da tela de Conhecimento.",
+      "titulo": "Onde fica a chave que prepara o material",
+      "objetivo": "Entender que a chave de embedding é gerenciada globalmente pelo operador em IA Global e conferir qual provedor prepara a base.",
       "papel": "admin",
       "busca": [
         "chave de embedding",
@@ -209,62 +209,45 @@
       "passos": [
         {
           "id": "p1",
-          "titulo": "Quem prepara a base",
+          "titulo": "Ver quem prepara a base",
           "rota": "/app/ai/knowledge/sources",
-          "texto": "Dentro do aviso, a linha \"Quem prepara a base\" diz qual serviço preparou o material desta clínica: aqui, a OpenAI. Para resolver sem sair da tela, clique em \"Cadastrar a chave aqui\". O link \"IA › Credenciais\" leva à tela com todas as chaves de IA da empresa.",
+          "texto": "Na tela de Conhecimento, o aviso mostra se há uma credencial global ativa para preparar os materiais e a linha \"Quem prepara a base\" informa qual serviço está em uso (OpenAI ou Google). Como chaves de IA não ficam mais no painel da empresa, a configuração é feita no Painel do Operador em `/admin/ai/credentials`.",
           "dica": "O material já preparado só é encontrado com o mesmo serviço que o preparou. Por isso uma chave de outro serviço não é usada sozinha.",
           "destaques": [
             {
               "alvo": {
-                "testid": "conhecimento-provedor"
+                "testid": "conhecimento-sem-chave"
               },
-              "rotulo": "Preparada pela OpenAI",
+              "rotulo": "Status da chave global",
               "tipo": "caixa"
             },
             {
               "alvo": {
-                "testid": "conhecimento-cadastrar-chave"
+                "testid": "conhecimento-provedor"
               },
-              "rotulo": "Clique aqui",
-              "tipo": "seta"
+              "rotulo": "Provedor da base",
+              "tipo": "caixa"
             }
-          ],
-          "clicar": {
-            "testid": "conhecimento-cadastrar-chave"
-          }
+          ]
         },
         {
           "id": "p2",
-          "titulo": "Escolher o serviço",
-          "texto": "Em \"Provedor da chave de embedding\", escolha de qual serviço é a chave: OpenAI, OpenRouter ou Google. Como esta base é preparada pela OpenAI, a chave precisa ser da OpenAI ou da OpenRouter. O texto dos materiais é enviado ao serviço escolhido para preparar a busca. Em \"Como você quer chamar esta chave\" dê um nome para reconhecê-la depois; se deixar em branco, ela fica com o nome sugerido, como \"Chave da OpenAI\".",
-          "dica": "Se você cadastrar uma chave do Google, ela não é usada sozinha: aparece o botão \"Trocar para o Google\", e a troca prepara toda a base de novo.",
-          "antes": [
-            {
-              "acao": "click",
-              "alvo": {
-                "testid": "conhecimento-cadastrar-chave"
-              }
-            },
-            {
-              "acao": "aguardar",
-              "alvo": {
-                "testid": "conhecimento-chave-input"
-              }
-            }
-          ],
+          "titulo": "Escolher o serviço no Painel Global",
+          "rota": "/admin/ai/credentials",
+          "texto": "No Painel do Operador (`IA Global › Chaves de IA`), selecione OpenAI, OpenRouter ou Google em \"Provedor\" e preencha \"Identificação interna\" para cadastrar uma credencial global de embeddings para todas as organizações.",
+          "dica": "Se uma chave do Google e uma da OpenAI estiverem ativas ao mesmo tempo na plataforma, a empresa poderá alternar o provedor na tela de Conhecimento com aviso antes de refazer a base.",
           "destaques": [
             {
               "alvo": {
-                "role": "group",
-                "nome": "Provedor da chave de embedding",
+                "rotulo": "Provedor",
                 "exato": true
               },
-              "rotulo": "De qual serviço",
+              "rotulo": "Selecionar provedor",
               "tipo": "caixa"
             },
             {
               "alvo": {
-                "rotulo": "Como você quer chamar esta chave",
+                "rotulo": "Identificação interna",
                 "exato": true
               },
               "rotulo": "Nome da chave",
@@ -274,27 +257,49 @@
         },
         {
           "id": "p3",
-          "titulo": "Colar a chave e salvar",
-          "texto": "No campo \"Chave da OpenAI\", cole a chave que você criou no site do serviço; o endereço aparece logo abaixo do campo, como platform.openai.com/api-keys. A chave é guardada cifrada e nunca aparece de volta na tela. Clique em \"Salvar chave\". O sistema confere a chave com o serviço, o que leva alguns segundos. Quando ela for aceita, o aviso dá lugar a \"Pronto para preparar material.\", com o nome da chave.",
-          "dica": "Com a chave valendo, clique em \"Preparar tudo de novo\" para preparar o material que ficou para trás. \"Cancelar\" fecha o formulário sem guardar nada. Só o administrador consegue salvar a chave. Um gerente vê o aviso e o formulário, mas ao clicar em \"Salvar chave\" recebe uma mensagem de que não tem permissão.",
+          "titulo": "Validar e salvar a chave global",
+          "texto": "Cole a chave em \"Chave de API (API key)\" e clique em \"Validar e salvar\". O servidor testa a credencial ao vivo, grava com criptografia AES-256-GCM e destrava os documentos que estavam aguardando na tela de Conhecimento.",
+          "dica": "Depois que o operador validar a chave, clique em \"Preparar tudo de novo\" na tela de Conhecimento para processar os arquivos pendentes.",
+          "antes": [
+            {
+              "acao": "aguardar",
+              "alvo": {
+                "rotulo": "Chave de API (API key)",
+                "exato": true
+              }
+            },
+            {
+              "acao": "aguardar",
+              "alvo": {
+                "role": "button",
+                "nome": "Validar e salvar",
+                "exato": true
+              }
+            }
+          ],
           "destaques": [
             {
               "alvo": {
-                "testid": "conhecimento-chave-input"
+                "rotulo": "Chave de API (API key)",
+                "exato": true
               },
-              "rotulo": "Cole a chave aqui",
+              "rotulo": "Cole a chave global",
               "tipo": "caixa"
             },
             {
               "alvo": {
-                "testid": "conhecimento-chave-salvar"
+                "role": "button",
+                "nome": "Validar e salvar",
+                "exato": true
               },
-              "rotulo": "Salvar",
+              "rotulo": "Validar e salvar",
               "tipo": "seta"
             }
           ],
           "clicar": {
-            "testid": "conhecimento-chave-salvar"
+            "role": "button",
+            "nome": "Validar e salvar",
+            "exato": true
           }
         }
       ]

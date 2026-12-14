@@ -32,9 +32,8 @@ export function AdminAiTabs() {
   const t = useT();
 
   return (
-    <div
+    <nav
       className="flex flex-wrap gap-2 border-b pb-3"
-      role="tablist"
       aria-label={t("Seções de IA Global")}
     >
       {TABS.map((tab) => {
@@ -44,8 +43,7 @@ export function AdminAiTabs() {
           <Link
             key={tab.href}
             href={tab.href}
-            role="tab"
-            aria-selected={active}
+            aria-current={active ? "page" : undefined}
             className={cn(
               "inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm transition-colors",
               active
@@ -58,6 +56,6 @@ export function AdminAiTabs() {
           </Link>
         );
       })}
-    </div>
+    </nav>
   );
 }
