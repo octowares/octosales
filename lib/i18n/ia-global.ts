@@ -191,4 +191,7 @@ export const TEXTOS_IA_GLOBAL: Record<string, { es: string }> = {
   "Erro de rede ao copiar as regras do Global.": {
     es: "Error de red al copiar las reglas de Global.",
   },
+  "Este plano já possui regras personalizadas. Sobrescrever com o Global?": {
+    es: "Este plan ya tiene reglas personalizadas. ¿Sobrescribir con Global?",
+  },
 };

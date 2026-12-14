@@ -11,6 +11,7 @@ import {
   DEFAULT_PURPOSE,
   PLATFORM_MAIN_BINDING_GROUPS,
   PLATFORM_PROVIDERS,
+  VALID_PLATFORM_PURPOSES,
 } from "@/lib/ai/plataforma/catalogo";
 import type { PlatformBindingRow, SavePlatformBindingInput } from "@/lib/ai/plataforma/bindings";
 import type { PlatformCredentialRow } from "@/lib/ai/plataforma/credenciais";
@@ -186,11 +187,23 @@ export function AdminAiModelsClient({ initialBindings, credentials, plans, catal
   );
 
   async function copyAllFromGlobal() {
-    if (selectedPlanId === null || globalBindings.length === 0) return;
+    if (selectedPlanId === null) return;
+    const validGlobal = globalBindings.filter((b) => VALID_PLATFORM_PURPOSES.has(b.purpose));
+    if (validGlobal.length === 0) return;
+
+    const hasPlanOverrides = bindings.some((b) => b.plan_id === selectedPlanId);
+    if (
+      hasPlanOverrides &&
+      typeof window !== "undefined" &&
+      !window.confirm(t("Este plano já possui regras personalizadas. Sobrescrever com o Global?"))
+    ) {
+      return;
+    }
+
     const k = `${selectedPlanId}::__copy_global__`;
     setSavingKey(k);
     setFeedback(null);
-    const payload: SavePlatformBindingInput[] = globalBindings.map((b) => ({
+    const payload: SavePlatformBindingInput[] = validGlobal.map((b) => ({
       plan_id: selectedPlanId,
       purpose: b.purpose,
       provider: b.provider,
