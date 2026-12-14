@@ -206,6 +206,9 @@ describe("admin AI API routes", () => {
   it("PUT /defaults persists live guardrails/params and publishes playbook layer", async () => {
     const { PUT } = await import("./defaults/route");
 
+    const emptyRes = await PUT(reqJson({}));
+    expect(emptyRes.status).toBe(400);
+
     const res = await PUT(
       reqJson({
         defaults: {

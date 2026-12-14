@@ -170,6 +170,13 @@ export async function atualizarCredencialDaPlataforma(
   if (input.label !== undefined) patch.label = input.label.trim();
   if (input.isActive !== undefined) patch.is_active = input.isActive;
   const nextBaseUrl = input.baseUrl !== undefined ? input.baseUrl?.trim() || null : existing.base_url;
+  if (existing.provider === "custom" && !nextBaseUrl) {
+    return {
+      ok: false,
+      error: "Provedor personalizado exige URL base (http:// ou https://).",
+      status: 400,
+    };
+  }
   if (input.baseUrl !== undefined) patch.base_url = nextBaseUrl;
 
   if (input.apiKey !== undefined) {

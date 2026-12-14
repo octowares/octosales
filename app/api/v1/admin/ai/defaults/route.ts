@@ -49,7 +49,14 @@ const putDefaultsSchema = z
     playbook_content: z.string().max(40000).optional(),
     revert_playbook_version_id: z.string().uuid().optional(),
   })
-  .strict();
+  .strict()
+  .refine(
+    (d) =>
+      d.defaults !== undefined ||
+      d.playbook_content !== undefined ||
+      d.revert_playbook_version_id !== undefined,
+    "Informe ao menos defaults, playbook_content ou revert_playbook_version_id.",
+  );
 
 export async function GET() {
   const requestId = randomUUID();
@@ -144,6 +151,9 @@ export async function PUT(req: NextRequest) {
 
     return ok({ defaults, playbook }, { requestId });
   } catch (err) {
+    if (err instanceof Error && err.message === "playbook_version_not_found") {
+      return fail("not_found", "Versão do playbook global não encontrada.", 404, { requestId });
+    }
     return fail(
       "validation_failed",
       err instanceof Error ? err.message : "Erro ao salvar padrões globais.",
