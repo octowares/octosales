@@ -39,6 +39,22 @@ vi.mock("ai", () => ({
   tool: (t: unknown) => t,
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn(() => ({})) }));
+vi.mock("@/lib/ai/plataforma/credenciais", async (importOriginal) => ({
+  ...((await importOriginal()) as Record<string, unknown>),
+  resolverCredencialAtivaDaPlataforma: vi.fn(async ({ provider }: { provider?: string }) =>
+    provider === "openai-assinatura"
+      ? {
+          id: "cred-assinatura",
+          provider: "openai-assinatura",
+          label: "Assinatura",
+          apiKey: "token-de-assinatura-de-teste",
+          baseUrl: null,
+          modelsAvailable: [],
+          validatedAt: "2026-10-01T00:00:00Z",
+        }
+      : null,
+  ),
+}));
 vi.mock("@/lib/ai/credenciais/login-codex", () => ({
   renovarAssinaturaNoTurno: vi.fn(),
   // O seam relê a credencial depois de renovar; o dublê devolve um par válido.
@@ -82,8 +98,8 @@ function pool(opts: { provider: string; defaultModel: string }) {
         ],
       };
     }
-    if (sql.includes("from ai_purpose_bindings")) return { rows: [] };
-    if (sql.includes("from ai_provider_credentials")) return { rows: [] };
+    if (sql.includes("from public.platform_ai_bindings")) return { rows: [] };
+    if (sql.includes("from public.platform_ai_credentials")) return { rows: [] };
     if (sql.includes("from ai_models") || sql.includes("from ai_pricing")) return { rows: [] };
     if (sql.includes("insert into llm_calls")) {
       inserts.push({ sql, params });

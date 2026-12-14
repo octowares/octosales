@@ -56,9 +56,8 @@ export async function GET(req: NextRequest): Promise<Response> {
   const [{ data: orgRow }, { data: credenciais }] = await Promise.all([
     admin.from("organizations").select("settings").eq("id", org.orgId).maybeSingle(),
     admin
-      .from("ai_provider_credentials")
+      .from("platform_ai_credentials_safe")
       .select("id, label, models_available, validated_at")
-      .eq("organization_id", org.orgId)
       .eq("provider", "elevenlabs")
       .eq("is_active", true)
       .order("created_at", { ascending: false }),

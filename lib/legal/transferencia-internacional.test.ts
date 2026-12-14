@@ -31,7 +31,7 @@ import {
 } from "@/lib/legal/operador";
 
 /**
- * O dublê mínimo de `ai_provider_credentials` para esta leitura: aplica os DOIS
+ * O dublê mínimo de `platform_ai_credentials_safe` para esta leitura: aplica os DOIS
  * filtros que a consulta usa (`is_active` e `validated_at is not null`), como o
  * PostgREST aplicaria. Um dublê que ignorasse os filtros mediria o dublê — e o
  * caso "credencial inativa não entra" passaria sem que a consulta filtrasse.

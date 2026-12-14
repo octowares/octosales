@@ -1126,7 +1126,6 @@ export type Database = {
           cost_budget_cents: number;
           created_at: string;
           created_by: string | null;
-          credential_id: string | null;
           followup: NonNullable<Json>;
           handoff_keywords: string[];
           handoff_legal_enabled: boolean;
@@ -1170,7 +1169,6 @@ export type Database = {
           cost_budget_cents?: number;
           created_at?: string;
           created_by?: string | null;
-          credential_id?: string | null;
           followup?: NonNullable<Json>;
           handoff_keywords?: string[];
           handoff_legal_enabled?: boolean;
@@ -1213,7 +1211,6 @@ export type Database = {
           cost_budget_cents?: number;
           created_at?: string;
           created_by?: string | null;
-          credential_id?: string | null;
           followup?: NonNullable<Json>;
           handoff_keywords?: string[];
           handoff_legal_enabled?: boolean;
@@ -1262,20 +1259,6 @@ export type Database = {
             columns: ["channel_session_id"];
             isOneToOne: false;
             referencedRelation: "channel_sessions";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "ai_agent_versions_credential_id_fkey";
-            columns: ["credential_id"];
-            isOneToOne: false;
-            referencedRelation: "ai_provider_credentials";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "ai_agent_versions_credential_id_fkey";
-            columns: ["credential_id"];
-            isOneToOne: false;
-            referencedRelation: "ai_provider_credentials_safe";
             referencedColumns: ["id"];
           },
           {
@@ -1912,134 +1895,6 @@ export type Database = {
           superseded_at?: string | null;
         };
         Relationships: [];
-      };
-      ai_provider_credentials: {
-        Row: {
-          api_key_encrypted: string;
-          api_key_iv: string;
-          api_key_last4: string;
-          api_key_tag: string;
-          base_url: string | null;
-          created_at: string;
-          created_by: string | null;
-          id: string;
-          is_active: boolean;
-          label: string;
-          models_available: string[] | null;
-          organization_id: string;
-          provider: string;
-          updated_at: string;
-          validated_at: string | null;
-          validation_error: string | null;
-        };
-        ComputedFields: never;
-        Insert: {
-          api_key_encrypted: string;
-          api_key_iv: string;
-          api_key_last4: string;
-          api_key_tag: string;
-          base_url?: string | null;
-          created_at?: string;
-          created_by?: string | null;
-          id?: string;
-          is_active?: boolean;
-          label: string;
-          models_available?: string[] | null;
-          organization_id: string;
-          provider: string;
-          updated_at?: string;
-          validated_at?: string | null;
-          validation_error?: string | null;
-        };
-        Update: {
-          api_key_encrypted?: string;
-          api_key_iv?: string;
-          api_key_last4?: string;
-          api_key_tag?: string;
-          base_url?: string | null;
-          created_at?: string;
-          created_by?: string | null;
-          id?: string;
-          is_active?: boolean;
-          label?: string;
-          models_available?: string[] | null;
-          organization_id?: string;
-          provider?: string;
-          updated_at?: string;
-          validated_at?: string | null;
-          validation_error?: string | null;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "ai_provider_credentials_organization_id_fkey";
-            columns: ["organization_id"];
-            isOneToOne: false;
-            referencedRelation: "organizations";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
-      ai_purpose_bindings: {
-        Row: {
-          base_url: string | null;
-          created_at: string;
-          credential_id: string | null;
-          id: string;
-          is_enabled: boolean;
-          model_id: string;
-          organization_id: string;
-          provider: string;
-          purpose: string;
-          updated_at: string;
-        };
-        ComputedFields: never;
-        Insert: {
-          base_url?: string | null;
-          created_at?: string;
-          credential_id?: string | null;
-          id?: string;
-          is_enabled?: boolean;
-          model_id: string;
-          organization_id: string;
-          provider: string;
-          purpose: string;
-          updated_at?: string;
-        };
-        Update: {
-          base_url?: string | null;
-          created_at?: string;
-          credential_id?: string | null;
-          id?: string;
-          is_enabled?: boolean;
-          model_id?: string;
-          organization_id?: string;
-          provider?: string;
-          purpose?: string;
-          updated_at?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "ai_purpose_bindings_credential_id_fkey";
-            columns: ["credential_id"];
-            isOneToOne: false;
-            referencedRelation: "ai_provider_credentials";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "ai_purpose_bindings_credential_id_fkey";
-            columns: ["credential_id"];
-            isOneToOne: false;
-            referencedRelation: "ai_provider_credentials_safe";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "ai_purpose_bindings_organization_id_fkey";
-            columns: ["organization_id"];
-            isOneToOne: false;
-            referencedRelation: "organizations";
-            referencedColumns: ["id"];
-          },
-        ];
       };
       ai_reply_drafts: {
         Row: {
@@ -13196,6 +13051,193 @@ export type Database = {
         };
         Relationships: [];
       };
+      platform_ai_bindings: {
+        Row: {
+          base_url: string | null;
+          created_at: string;
+          credential_id: string | null;
+          id: string;
+          is_enabled: boolean;
+          model_id: string;
+          plan_id: string | null;
+          provider: string;
+          purpose: string;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          base_url?: string | null;
+          created_at?: string;
+          credential_id?: string | null;
+          id?: string;
+          is_enabled?: boolean;
+          model_id: string;
+          plan_id?: string | null;
+          provider: string;
+          purpose: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          base_url?: string | null;
+          created_at?: string;
+          credential_id?: string | null;
+          id?: string;
+          is_enabled?: boolean;
+          model_id?: string;
+          plan_id?: string | null;
+          provider?: string;
+          purpose?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "platform_ai_bindings_credential_id_fkey";
+            columns: ["credential_id"];
+            isOneToOne: false;
+            referencedRelation: "platform_ai_credentials";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "platform_ai_bindings_credential_id_fkey";
+            columns: ["credential_id"];
+            isOneToOne: false;
+            referencedRelation: "platform_ai_credentials_safe";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "platform_ai_bindings_plan_id_fkey";
+            columns: ["plan_id"];
+            isOneToOne: false;
+            referencedRelation: "cobranca_planos";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      platform_ai_credentials: {
+        Row: {
+          api_key_encrypted: string;
+          api_key_iv: string;
+          api_key_last4: string;
+          api_key_tag: string;
+          base_url: string | null;
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          is_active: boolean;
+          label: string;
+          models_available: string[];
+          provider: string;
+          updated_at: string;
+          updated_by: string | null;
+          validated_at: string | null;
+          validation_error: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          api_key_encrypted: string;
+          api_key_iv: string;
+          api_key_last4: string;
+          api_key_tag: string;
+          base_url?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          is_active?: boolean;
+          label: string;
+          models_available?: string[];
+          provider: string;
+          updated_at?: string;
+          updated_by?: string | null;
+          validated_at?: string | null;
+          validation_error?: string | null;
+        };
+        Update: {
+          api_key_encrypted?: string;
+          api_key_iv?: string;
+          api_key_last4?: string;
+          api_key_tag?: string;
+          base_url?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          is_active?: boolean;
+          label?: string;
+          models_available?: string[];
+          provider?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+          validated_at?: string | null;
+          validation_error?: string | null;
+        };
+        Relationships: [];
+      };
+      platform_ai_defaults: {
+        Row: {
+          default_agent_system_prompt: string | null;
+          default_guardrails: Json;
+          default_max_tokens: number | null;
+          default_sentiment_threshold: number | null;
+          default_temperature: number | null;
+          embedding_family: string | null;
+          guardrail_afirmacao_clinica: boolean | null;
+          guardrail_jailbreak: boolean | null;
+          guardrail_promessa_semantica: boolean | null;
+          guardrail_restricao_comercial: boolean | null;
+          id: number;
+          jev_enabled: boolean;
+          jev_model: string | null;
+          jev_origin: string;
+          stt_model: string | null;
+          stt_provider: string | null;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          default_agent_system_prompt?: string | null;
+          default_guardrails?: Json;
+          default_max_tokens?: number | null;
+          default_sentiment_threshold?: number | null;
+          default_temperature?: number | null;
+          embedding_family?: string | null;
+          guardrail_afirmacao_clinica?: boolean | null;
+          guardrail_jailbreak?: boolean | null;
+          guardrail_promessa_semantica?: boolean | null;
+          guardrail_restricao_comercial?: boolean | null;
+          id?: number;
+          jev_enabled?: boolean;
+          jev_model?: string | null;
+          jev_origin?: string;
+          stt_model?: string | null;
+          stt_provider?: string | null;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          default_agent_system_prompt?: string | null;
+          default_guardrails?: Json;
+          default_max_tokens?: number | null;
+          default_sentiment_threshold?: number | null;
+          default_temperature?: number | null;
+          embedding_family?: string | null;
+          guardrail_afirmacao_clinica?: boolean | null;
+          guardrail_jailbreak?: boolean | null;
+          guardrail_promessa_semantica?: boolean | null;
+          guardrail_restricao_comercial?: boolean | null;
+          id?: number;
+          jev_enabled?: boolean;
+          jev_model?: string | null;
+          jev_origin?: string;
+          stt_model?: string | null;
+          stt_provider?: string | null;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [];
+      };
       platform_config: {
         Row: {
           chave: string;
@@ -15313,63 +15355,6 @@ export type Database = {
       };
     };
     Views: {
-      ai_provider_credentials_safe: {
-        Row: {
-          api_key_last4: string;
-          base_url: string | null;
-          created_at: string;
-          created_by: string | null;
-          id: string;
-          is_active: boolean;
-          label: string;
-          models_available: string[] | null;
-          organization_id: string;
-          provider: string;
-          updated_at: string;
-          validated_at: string | null;
-          validation_error: string | null;
-        };
-        ComputedFields: never;
-        Insert: {
-          api_key_last4?: string | null;
-          base_url?: string | null;
-          created_at?: string | null;
-          created_by?: string | null;
-          id?: string | null;
-          is_active?: boolean | null;
-          label?: string | null;
-          models_available?: string[] | null;
-          organization_id?: string | null;
-          provider?: string | null;
-          updated_at?: string | null;
-          validated_at?: string | null;
-          validation_error?: string | null;
-        };
-        Update: {
-          api_key_last4?: string | null;
-          base_url?: string | null;
-          created_at?: string | null;
-          created_by?: string | null;
-          id?: string | null;
-          is_active?: boolean | null;
-          label?: string | null;
-          models_available?: string[] | null;
-          organization_id?: string | null;
-          provider?: string | null;
-          updated_at?: string | null;
-          validated_at?: string | null;
-          validation_error?: string | null;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "ai_provider_credentials_organization_id_fkey";
-            columns: ["organization_id"];
-            isOneToOne: false;
-            referencedRelation: "organizations";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
       calendar_google_reconcilable_appointments: {
         Row: {
           cancellation_reason: string | null;
@@ -15933,6 +15918,55 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
+      };
+      platform_ai_credentials_safe: {
+        Row: {
+          api_key_last4: string | null;
+          base_url: string | null;
+          created_at: string | null;
+          created_by: string | null;
+          id: string | null;
+          is_active: boolean | null;
+          label: string | null;
+          models_available: string[] | null;
+          provider: string | null;
+          updated_at: string | null;
+          updated_by: string | null;
+          validated_at: string | null;
+          validation_error: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          api_key_last4?: string | null;
+          base_url?: string | null;
+          created_at?: string | null;
+          created_by?: string | null;
+          id?: string | null;
+          is_active?: boolean | null;
+          label?: string | null;
+          models_available?: string[] | null;
+          provider?: string | null;
+          updated_at?: string | null;
+          updated_by?: string | null;
+          validated_at?: string | null;
+          validation_error?: string | null;
+        };
+        Update: {
+          api_key_last4?: string | null;
+          base_url?: string | null;
+          created_at?: string | null;
+          created_by?: string | null;
+          id?: string | null;
+          is_active?: boolean | null;
+          label?: string | null;
+          models_available?: string[] | null;
+          provider?: string | null;
+          updated_at?: string | null;
+          updated_by?: string | null;
+          validated_at?: string | null;
+          validation_error?: string | null;
+        };
+        Relationships: [];
       };
       voip_trunk_settings_safe: {
         Row: {

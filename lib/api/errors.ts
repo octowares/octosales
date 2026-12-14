@@ -54,6 +54,8 @@ export const ApiErrorCodes = {
 
   // 404
   not_found: "not_found",
+  // 410 — endpoint removido (BYOK por organização substituído por configuração global)
+  gone: "gone",
 
   // ⚠️ AGENDA — declarados AQUI, e não no `fail()`, porque `fail()` NÃO protege.
   //

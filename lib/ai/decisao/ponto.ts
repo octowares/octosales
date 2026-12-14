@@ -34,7 +34,8 @@
  * default.
  */
 import { allowlistedFetch, buildAllowlist } from "@/lib/agent-engine/edge/egress";
-import { byteaToBuffer, decryptKey } from "@/lib/crypto/aes_gcm";
+import { resolverCredencialAtivaDaPlataforma } from "@/lib/ai/plataforma/credenciais";
+import { lerPadroesDaPlataforma } from "@/lib/ai/plataforma/padroes";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -134,38 +135,26 @@ export async function destinoDasTarefas(
     // Admin client passa por cima da RLS: o filtro por organização é
     // PROGRAMÁTICO e obrigatório (CLAUDE.md, anti-pattern 10).
     const admin = createAdminClient();
-    const { data: org, error: orgErr } = await admin
-      .from("organizations")
-      .select("settings")
-      .eq("id", organizationId)
-      .maybeSingle();
-    if (orgErr) throw orgErr;
-    const config = lerConfigDoJev(org?.settings);
-    if (tarefas.some((t) => estadoEfetivoDaTarefa(config, t) === "desligada")) return null;
-    const origem = config.origem;
-
-    const { data, error } = await admin
-      .from("ai_provider_credentials")
-      .select("api_key_encrypted, api_key_iv, api_key_tag")
-      .eq("organization_id", organizationId)
-      .eq("provider", provedorDaCredencial(origem))
-      .eq("is_active", true)
-      .not("validated_at", "is", null)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (error) throw error;
-    if (!data) return null;
+    const [padroes, orgRes] = await Promise.all([
+      lerPadroesDaPlataforma({ admin }),
+      admin.from("organizations").select("settings").eq("id", organizationId).maybeSingle(),
+    ]);
+    if (orgRes.error) throw orgRes.error;
+    const config = lerConfigDoJev(orgRes.data?.settings);
+    const jeevLigadoGlobal = padroes.jev_enabled;
+    if (!jeevLigadoGlobal && tarefas.some((t) => estadoEfetivoDaTarefa(config, t) === "desligada")) {
+      return null;
+    }
+    const origem = padroes.jev_enabled ? padroes.jev_origin : config.origem;
+    const cred = await resolverCredencialAtivaDaPlataforma({
+      admin,
+      provider: provedorDaCredencial(origem),
+    });
+    if (!cred) return null;
     return {
-      chave: decryptKey({
-        ciphertext: byteaToBuffer(data.api_key_encrypted),
-        iv: byteaToBuffer(data.api_key_iv),
-        tag: byteaToBuffer(data.api_key_tag),
-      }),
+      chave: cred.apiKey,
       origem,
-      // A config já foi lida aqui em cima para a guarda das tarefas: o modelo
-      // sai dela, sem segunda leitura e sem segunda regra (`./modelo`).
-      modelo: modeloDaChamada(config),
+      modelo: padroes.jev_enabled && padroes.jev_model ? padroes.jev_model : modeloDaChamada(config),
     };
   } catch (erro) {
     logger.warn("chave do Jev não pôde ser lida; seguindo pelo caminho de sempre", {

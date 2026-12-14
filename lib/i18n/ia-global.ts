@@ -1,0 +1,194 @@
+export const TEXTOS_IA_GLOBAL: Record<string, { es: string }> = {
+  "IA Global": { es: "IA Global" },
+  "Seções de IA Global": { es: "Secciones de IA Global" },
+  "Chaves de IA": { es: "Claves de IA" },
+  "Modelos e Planos": { es: "Modelos y Planes" },
+  "Padrões e Guardrails": { es: "Estándares y Guardrails" },
+  "A escolha de chaves, modelos por plano e guardrails padrão de todas as organizações agora é centralizada.": {
+    es: "La selección de claves, modelos por plan y guardrails predeterminados de todas las organizaciones ahora está centralizada.",
+  },
+  "Abrir IA Global": { es: "Abrir IA Global" },
+  "IA Global da Plataforma": { es: "IA Global de la Plataforma" },
+  "Provedores, modelos por plano e guardrails ao vivo": {
+    es: "Proveedores, modelos por plan y guardrails en vivo",
+  },
+  "Gerenciado exclusivamente pelo operador. Nenhuma organização cadastra chaves ou escolhe infraestrutura de modelo por conta própria.": {
+    es: "Gestionado exclusivamente por el operador. Ninguna organización registra claves o elige infraestructura de modelos por cuenta propia.",
+  },
+  "Adicionar chave global de provedor": { es: "Agregar clave global de proveedor" },
+  "Toda chave é testada ao vivo no provedor, criptografada com AES-256-GCM e disponibilizada para o roteamento global e por plano.": {
+    es: "Cada clave se valida en vivo con el proveedor, se cifra con AES-256-GCM y queda disponible para el enrutamiento global y por plan.",
+  },
+  "Identificação interna": { es: "Identificación interna" },
+  "Ex.: Gateway Produção": { es: "Ej.: Gateway Producción" },
+  "Chave de API (API key)": { es: "Clave de API (API key)" },
+  "Cole a chave secreta do provedor": { es: "Pega la clave secreta del proveedor" },
+  "Endpoint base": { es: "Endpoint base" },
+  "(obrigatório)": { es: "(obligatorio)" },
+  "(opcional)": { es: "(opcional)" },
+  "Fallback automático para variáveis de ambiente (.env) quando não houver chave ativa para o provedor.": {
+    es: "Respaldo automático a variables de entorno (.env) cuando no haya clave activa para el proveedor.",
+  },
+  "Validando chave…": { es: "Validando clave…" },
+  "Validar e salvar": { es: "Validar y guardar" },
+  "Chaves cadastradas": { es: "Claves registradas" },
+  "Nenhuma chave global gravada no banco ainda": {
+    es: "Aún no hay ninguna clave global guardada en la base",
+  },
+  "Cadastre sua chave do Vercel AI Gateway ou provedor direto acima. Enquanto estiver vazio, o servidor usa as chaves configuradas no ambiente (.env).": {
+    es: "Registra tu clave de Vercel AI Gateway o proveedor directo arriba. Mientras esté vacío, el servidor usa las claves configuradas en el entorno (.env).",
+  },
+  "Validada": { es: "Validada" },
+  "Não validada": { es: "No validada" },
+  "Erro:": { es: "Error:" },
+  "Desativada": { es: "Desactivada" },
+  "modelos disponíveis": { es: "modelos disponibles" },
+  "Endpoint:": { es: "Endpoint:" },
+  "Revalidar": { es: "Revalidar" },
+  "Configurado": { es: "Configurado" },
+  "Desligado": { es: "Apagado" },
+  "Herdado": { es: "Heredado" },
+  "Restaurar herança": { es: "Restaurar herencia" },
+  "Salvando…": { es: "Guardando…" },
+  "Chave específica (opcional)": { es: "Clave específica (opcional)" },
+  "Automática do provedor": { es: "Automática del proveedor" },
+  "Ex.: anthropic/claude-sonnet-4.5 ou gpt-5-mini": {
+    es: "Ej.: anthropic/claude-sonnet-4.5 o gpt-5-mini",
+  },
+  "Escopo por plano": { es: "Alcance por plan" },
+  "Global (Padrão)": { es: "Global (Predeterminado)" },
+  "Roteamento avançado por ponto": { es: "Enrutamiento avanzado por punto" },
+  "pontos": { es: "puntos" },
+  "Ajuste fino opcional por função específica do motor de agentes, mídia, RAG e prospecção.": {
+    es: "Ajuste fino opcional por función específica del motor de agentes, multimedia, RAG y prospección.",
+  },
+  "Guardrails semânticos ao vivo": { es: "Guardrails semánticos en vivo" },
+  "Controlam imediatamente os turnos em execução quando a organização não definiu substituição específica.": {
+    es: "Controlan de inmediato los turnos en ejecución cuando la organización no definió reemplazo específico.",
+  },
+  "Promessa semântica": { es: "Promesa semántica" },
+  "Proteção contra jailbreak": { es: "Protección contra jailbreak" },
+  "Afirmação clínica / jurídica": { es: "Afirmación clínica / jurídica" },
+  "Restrição comercial (preços com equipe)": {
+    es: "Restricción comercial (precios con el equipo)",
+  },
+  "Herdar padrão do servidor (.env)": { es: "Heredar valor del servidor (.env)" },
+  "Ligado globalmente": { es: "Activado globalmente" },
+  "Desligado globalmente": { es: "Desactivado globalmente" },
+  "Parâmetros padrão, Jev, Embeddings e STT": {
+    es: "Parámetros predeterminados, Jev, Embeddings y STT",
+  },
+  "Padrões aplicados ao vivo pelo runtime quando o agente ou empresa não sobrescreve.": {
+    es: "Valores aplicados en vivo por el runtime cuando el agente o empresa no sobrescribe.",
+  },
+  "Temperatura padrão (0–2)": { es: "Temperatura predeterminada (0–2)" },
+  "Ex.: 0.4": { es: "Ej.: 0.4" },
+  "Max tokens de resposta (64–4096)": { es: "Máx. tokens de respuesta (64–4096)" },
+  "Limiar de sentimento (0–1)": { es: "Umbral de sentimiento (0–1)" },
+  "Ex.: 0.7": { es: "Ej.: 0.7" },
+  "Jev / Classificação rápida global": { es: "Jev / Clasificación rápida global" },
+  "Ativo — TypeSafe": { es: "Activo — TypeSafe" },
+  "Ativo — OpenRouter": { es: "Activo — OpenRouter" },
+  "Família de embeddings": { es: "Familia de embeddings" },
+  "Automático": { es: "Automático" },
+  "Provedor de transcrição (STT)": { es: "Proveedor de transcripción (STT)" },
+  "Automático (escada padrão)": { es: "Automático (escalera predeterminada)" },
+  "System prompt inicial de novos agentes": {
+    es: "System prompt inicial para nuevos agentes",
+  },
+  "Instrução base sugerida ao criar agentes ou fallback quando não houver agente publicado...": {
+    es: "Instrucción base sugerida al crear agentes o respaldo cuando no haya agente publicado...",
+  },
+  "Promessas proibidas globais (guardrails declarativos)": {
+    es: "Promesas prohibidas globales (guardrails declarativos)",
+  },
+  "Ex.: desconto vitalício ou entrega garantida em 2h": {
+    es: "Ej.: descuento de por vida o entrega garantizada en 2h",
+  },
+  "Salvar padrões ao vivo": { es: "Guardar estándares en vivo" },
+  "Playbook Global (`platform`)": { es: "Playbook Global (`platform`)" },
+  "Camada imutável de diretrizes da plataforma composta no topo do prompt de todos os agentes. Máximo de 200 linhas.": {
+    es: "Capa inmutable de directrices de la plataforma compuesta arriba del prompt de todos los agentes. Máximo de 200 líneas.",
+  },
+  "## Identidade\nVocê é um assistente de atendimento profissional e objetivo.": {
+    es: "## Identidad\nEres un asistente de atención profesional y objetivo.",
+  },
+  "Publicar nova versão do playbook": { es: "Publicar nueva versión del playbook" },
+  "Histórico de versões": { es: "Historial de versiones" },
+  "Em vigor": { es: "Vigente" },
+  "Restaurar": { es: "Restaurar" },
+  "Gateway unificado da Vercel para rotear modelos de vários fabricantes com uma única chave e fallback automático.": {
+    es: "Gateway unificado de Vercel para enrutar modelos de varios fabricantes con una sola clave y respaldo automático.",
+  },
+  "Esta instalação não tem chave global configurada para": {
+    es: "Esta instalación no tiene una clave global configurada para",
+  },
+  "Solicite ao administrador da plataforma em /admin/ai.": {
+    es: "Solicita al administrador de la plataforma en /admin/ai.",
+  },
+  "Nenhuma chave global configurada na plataforma.": {
+    es: "Ninguna clave global configurada en la plataforma.",
+  },
+  "Credencial global indisponível.": {
+    es: "Credencial global no disponible.",
+  },
+  "Provedor, modelo e credenciais são definidos globalmente pelo administrador da plataforma.": {
+    es: "Proveedor, modelo y credenciales se definen globalmente por el administrador de la plataforma.",
+  },
+  ". O modelo é definido globalmente pela plataforma.": {
+    es: ". El modelo se define globalmente en la plataforma.",
+  },
+  "Nenhum provedor de IA está ativo na plataforma. Solicite ao administrador do sistema para configurar em /admin/ai.": {
+    es: "Ningún proveedor de IA está activo en la plataforma. Pide al administrador del sistema configurarlo en /admin/ai.",
+  },
+  "Nenhuma chave global de IA ativa na plataforma — solicite ao administrador para configurar em /admin/ai.": {
+    es: "Ninguna clave global de IA activa en la plataforma — pide al administrador configurarla en /admin/ai.",
+  },
+  "Modelos disponíveis na plataforma. Se a conta do provedor estiver sem crédito, a identificação falha e tudo cai no fallback.": {
+    es: "Modelos disponibles en la plataforma. Si la cuenta del proveedor se queda sin saldo, la identificación falla y todo pasa al respaldo.",
+  },
+  "Verifique a configuração global do Jev com o administrador da plataforma.": {
+    es: "Verifica la configuración global de Jev con el administrador de la plataforma.",
+  },
+  "Não há chave global configurada para": {
+    es: "No hay clave global configurada para",
+  },
+  "Solicite ao administrador da plataforma que configure em": {
+    es: "Pide al administrador de la plataforma configurarlo en",
+  },
+  "disponíveis atualmente não suportam ferramentas automáticas. Solicite ao administrador da plataforma para ajustar o provedor global em": {
+    es: "disponibles actualmente no admiten herramientas automáticas. Pide al administrador de la plataforma ajustar el proveedor global en",
+  },
+  "Revisar credencial global": {
+    es: "Revisar credencial global",
+  },
+  "Configuração global de IA": {
+    es: "Configuración global de IA",
+  },
+  "Gerenciar credenciais globais": {
+    es: "Administrar credenciales globales",
+  },
+  "Solicite ao administrador da plataforma para revisar o provedor e as credenciais globais de leitura de fotos e áudios.": {
+    es: "Solicita al administrador de la plataforma revisar el proveedor y las credenciales globales de lectura de fotos y audios.",
+  },
+  "A credencial global configurada foi recusada pelo provedor. Atualize em /admin/ai/credentials; este aviso se resolve ao restabelecer a chave.": {
+    es: "La credencial global configurada fue rechazada por el proveedor. Actualízala en /admin/ai/credentials; este aviso se resuelve al restablecer la clave.",
+  },
+  "Não foi possível salvar esta regra.": { es: "No se pudo guardar esta regla." },
+  "Regra restaurada para herdar do nível superior.": {
+    es: "Regla restaurada para heredar del nivel superior.",
+  },
+  "Roteamento salvo e ativo em produção.": {
+    es: "Enrutamiento guardado y activo en producción.",
+  },
+  "Erro de rede ao salvar esta regra.": { es: "Error de red al guardar esta regla." },
+  "Copiar do Global": { es: "Copiar de Global" },
+  "Copiando…": { es: "Copiando…" },
+  "Regras globais copiadas para este plano.": { es: "Reglas globales copiadas a este plan." },
+  "Não foi possível copiar as regras do Global.": {
+    es: "No se pudieron copiar las reglas de Global.",
+  },
+  "Erro de rede ao copiar as regras do Global.": {
+    es: "Error de red al copiar las reglas de Global.",
+  },
+};

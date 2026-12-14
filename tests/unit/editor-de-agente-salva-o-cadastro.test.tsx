@@ -123,7 +123,6 @@ const VERSAO = {
   system_prompt: "Você é a recepção da clínica. Atenda com educação.",
   provider: "anthropic",
   model: "claude-sonnet-5",
-  credential_id: CREDENCIAL,
   tool_ids: [],
   channel_session_id: CANAL,
   max_steps: 10,
@@ -157,7 +156,6 @@ function abrirEditor(locale?: string) {
       <AgentForm
         mode="edit"
         agent={AGENTE_ROW as never}
-        credentials={CREDENCIAIS as never}
         channelSessions={SESSOES as never}
         draft={null}
         published={VERSAO as never}
@@ -262,7 +260,6 @@ describe("editor de agente — skills por agente (9107)", () => {
         <AgentForm
           mode="edit"
           agent={AGENTE_ROW as never}
-          credentials={CREDENCIAIS as never}
           channelSessions={SESSOES as never}
           draft={null}
           published={versao as never}
@@ -303,7 +300,6 @@ describe("editor de agente — ver as fotos que o cliente envia (9108)", () => {
         <AgentForm
           mode="edit"
           agent={AGENTE_ROW as never}
-          credentials={CREDENCIAIS as never}
           channelSessions={SESSOES as never}
           draft={null}
           published={versao as never}
@@ -332,7 +328,6 @@ describe("editor de agente — ver as fotos que o cliente envia (9108)", () => {
         <AgentForm
           mode="edit"
           agent={AGENTE_ROW as never}
-          credentials={CREDENCIAIS as never}
           channelSessions={SESSOES as never}
           draft={null}
           published={VERSAO as never}
@@ -435,7 +430,6 @@ const VERSION_PAYLOAD = {
   system_prompt: VERSAO.system_prompt,
   provider: "anthropic",
   model: "claude-sonnet-5",
-  credential_id: CREDENCIAL,
   tool_ids: [],
   channel_session_id: CANAL,
   max_steps: 10,
@@ -611,7 +605,6 @@ describe("editor de agente — quando falar: o cliente pede (#4345)", () => {
           <AgentForm
             mode="edit"
             agent={AGENTE_ROW as never}
-            credentials={CREDENCIAIS as never}
             channelSessions={SESSOES as never}
             draft={null}
             published={versao as never}

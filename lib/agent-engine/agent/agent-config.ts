@@ -46,7 +46,6 @@ export interface PublishedAgentConfig {
   systemPrompt: string;
   provider: string;
   model: string;
-  credentialId: string | null;
   /**
    * A RESERVA DE MODELO (#4600): provedor e modelo para onde a chamada cai
    * quando o principal falha por cota (429), servidor (5xx) ou tempo esgotado.
@@ -253,7 +252,6 @@ interface Row {
   system_prompt: string;
   provider: string;
   model: string;
-  credential_id: string | null;
   reserve_provider: string | null;
   reserve_model: string | null;
   max_steps: number;
@@ -293,7 +291,6 @@ const SELECT_AGENT_CONFIG_COLUMNS = `a.operation_mode,a.paused_at,a.operation_re
             v.system_prompt,
             v.provider,
             v.model,
-            v.credential_id,
             v.reserve_provider,
             v.reserve_model,
             v.max_steps,
@@ -372,7 +369,6 @@ function mapAgentConfigRow(r: Row): PublishedAgentConfig {
     systemPrompt: r.system_prompt,
     provider: r.provider,
     model: r.model,
-    credentialId: r.credential_id,
     // Nulos por padrão no banco: sem reserva configurada não há degrau nenhum.
     reserveProvider: r.reserve_provider ?? null,
     reserveModel: r.reserve_model ?? null,
@@ -721,12 +717,10 @@ export function overrideLlmDoAgente(
   reservaDeModelo?: { provider: string; model: string },
 ): {
   provider: string;
-  credentialId: string | null;
   reservaDeModelo?: { provider: string; model: string };
 } {
   return {
     provider: config.provider,
-    credentialId: config.credentialId,
     ...(reservaDeModelo ? { reservaDeModelo } : {}),
   };
 }

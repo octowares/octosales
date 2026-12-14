@@ -12,12 +12,8 @@ import { audit } from "@/lib/audit";
 import { ehProvedorSuportado } from "@/lib/ai/pontos/provedores";
 const input = z.object({
   channel_id: z.uuid(),
-  // Só quem CONVERSA: o Jev tem chave cadastrável, mas escolhido como cérebro
-  // do agente todo turno morreria. Antes era qualquer texto, barrado só de
-  // raspão (catálogo sem linha e o credential_provider_mismatch da RPC).
   provider: z.string().min(1).max(80).refine(ehProvedorSuportado),
   model: z.string().min(1).max(200),
-  credential_id: z.uuid().nullable(),
 });
 // Sessão OU token de integração (Spec 33, R1): o token precisa de `config:write` e
 // de papel admin (`tokenRole`), como o irmão `publish`. A organização sai de
@@ -77,8 +73,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       { requestId },
     );
   const p = parsed.data;
-  // O canal já é conferido contra a organização em `publishFirstVersion`.
-  const escopo = await validarEscopoDaVersao(admin, orgId, { credential_id: p.credential_id, provider: p.provider });
+  const escopo = await validarEscopoDaVersao(admin, orgId, { channel_session_id: p.channel_id });
   if (!escopo.ok) return fail(codigoDoEscopo(escopo), mensagemDoEscopo(escopo), 422, { requestId });
   const result = await publishFirstVersion(
       admin,
@@ -90,7 +85,6 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
         channelId: p.channel_id,
         provider: p.provider,
         model: p.model,
-        credentialId: p.credential_id,
       },
     );
   const cause=legacyRecoveryCause(result);

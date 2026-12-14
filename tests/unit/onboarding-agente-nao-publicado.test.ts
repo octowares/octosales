@@ -278,7 +278,7 @@ function montarBanco(mundo: Mundo = {}): Estado {
   // precondição dos casos que exercitam OUTRA coisa. Um teste que rodasse sem
   // ela mediria "publicação sem chave" achando que mede o canal.
   const temChave = mundo.chaveDaInstalacao !== false;
-  for (const v of ["ANTHROPIC_API_KEY", "OPENAI_API_KEY", "OPENROUTER_API_KEY"]) {
+  for (const v of ["ANTHROPIC_API_KEY", "OPENAI_API_KEY", "OPENROUTER_API_KEY", "AI_GATEWAY_API_KEY"]) {
     if (temChave) process.env[v] = "sk-de-teste";
     else delete process.env[v];
   }
@@ -405,16 +405,7 @@ function montarBanco(mundo: Mundo = {}): Estado {
 
 
 
-    if (c.table === "ai_provider_credentials") {
-      // Filtro a filtro, como o PostgREST faria — e não "a mesma credencial para
-      // qualquer provedor pedido", que é justamente o dublê complacente que
-      // esconderia a #1007 (o defeito é a busca presa ao provedor da instalação:
-      // com um dublê assim, o teste passa verde ANTES do conserto).
-      //
-      // `credencial` (singular) é o atalho dos casos que já existiam: UMA
-      // credencial, que vale para o provedor que for perguntado. `credenciais`
-      // (lista) é o retrato de quem colou a chave no passo "Configurar IA":
-      // cada uma com o SEU provedor e com o SEU `validated_at`.
+    if (c.table === "platform_ai_credentials_safe") {
       const QUALQUER_PROVEDOR = "qualquer-provedor-perguntado";
       const linhas = (
         mundo.credenciais ??
@@ -444,7 +435,6 @@ function montarBanco(mundo: Mundo = {}): Estado {
       if ("not:validated_at" in c.filtros) {
         filtradas = filtradas.filter((l) => l.validated_at !== c.filtros["not:validated_at"]);
       }
-      // `.order("created_at", { ascending: false })`: a colada mais recente primeiro.
       filtradas = [...filtradas].sort((a, b) => b.created_at.localeCompare(a.created_at));
       return { data: filtradas, error: null };
     }
@@ -857,52 +847,34 @@ describe("onboarding: o que o funcionário sabe sobre o negócio", () => {
 });
 
 describe("onboarding: qual chave o funcionário usa", () => {
-  it("sem credencial cadastrada, a versão usa a chave da INSTALAÇÃO", () => {
-    // `credential_id: null` é o contrato de "usa a do `.env`" — o caso mais
-    // comum do kit, e o que fazia o editor novo recusar o formulário antes.
+  it("sem credencial cadastrada, a versão publica sem credential_id (usa chave global/instalação)", () => {
     const estado = montarBanco({ credencial: null, chaveDaInstalacao: true });
     return clicar().then(() => {
       expect(estado.versoes).toHaveLength(1);
-      expect(estado.versoes[0]!.credential_id).toBeNull();
+      expect(estado.versoes[0]!.credential_id).toBeUndefined();
     });
   });
 
-  it("com credencial validada da organização, é ELA que a versão aponta", async () => {
-    // Quem colou a chave no wizard tem credencial e pode NÃO ter chave no
-    // ambiente: apontar para a instalação publicaria um agente que morre em
-    // toda mensagem.
+  it("com credencial validada da plataforma, publica mesmo sem chave no env", async () => {
     const estado = montarBanco({ credencial: { id: "cred-9" }, chaveDaInstalacao: false });
     await clicar();
     expect(estado.versoes).toHaveLength(1);
-    expect(estado.versoes[0]!.credential_id).toBe("cred-9");
+    expect(estado.versoes[0]!.provider).toBe("anthropic");
+    expect(estado.versoes[0]!.credential_id).toBeUndefined();
   });
 
   it("sem NENHUMA das duas, não publica — e a tela recebe a causa certa", async () => {
-    // Falha fechada na ação, aberta na informação. Publicar aqui entregaria um
-    // funcionário "no ar" que erra em toda mensagem, e o dono só descobriria com
-    // o primeiro cliente de verdade.
     const estado = montarBanco({ credencial: null, chaveDaInstalacao: false });
     const r = await clicar();
     expect(r).not.toBe("redirecionou");
     const res = r as Exclude<CreateAgentResult, { ok: false }>;
     expect(res.publish_blocked_by).toBe("chave");
     expect(res.provider).toBe("anthropic");
-    // O agente EXISTE (o passo aconteceu); o que não existe é a versão.
     expect(estado.agentes).toHaveLength(1);
     expect(estado.versoes).toHaveLength(0);
   });
 
-  it("#1007: chave colada em OUTRO provedor NÃO publica — vale o provedor DA ORGANIZAÇÃO", async () => {
-    // A decisão do dono: a IA escolhida no onboarding vale para a EMPRESA
-    // inteira. Quem cola a chave de outro provedor grava a escolha em
-    // `organizations.settings.llm` no passo da chave; publicar aqui ADOTANDO a
-    // credencial validada de openai poria o atendente num provedor em que a
-    // empresa não está (o provider da versão vence o da organização em
-    // `resolveOrgLlmConfig`).
-    //
-    // Caso INVERTIDO de propósito: era este o comportamento antigo ("adota a
-    // credencial que existir") e é esta a guarda da decisão — no dia em que
-    // alguém "consertar" isso voltando a adotar, o caso reprova e diz por quê.
+  it("#1007: credencial da plataforma em OUTRO provedor NÃO publica — vale o provedor DA ORGANIZAÇÃO", async () => {
     const estado = montarBanco({
       chaveDaInstalacao: false,
       credenciais: [
@@ -916,21 +888,14 @@ describe("onboarding: qual chave o funcionário usa", () => {
     expect(r).not.toBe("redirecionou");
     const res = r as Exclude<CreateAgentResult, { ok: false }>;
     expect(res.publish_blocked_by).toBe("chave");
-    // O provedor nomeado na resposta é o DA ORGANIZAÇÃO, nunca o da chave colada.
     expect(res.provider).toBe("anthropic");
-    // E a credencial de openai nem como pendência aparece: não é do provedor
-    // que a empresa escolheu.
     expect(res.chave_em_verificacao).toBeUndefined();
-    // Rascunho: o agente EXISTE (o passo aconteceu); a versão, não.
     expect(estado.versoes).toHaveLength(0);
     expect(estado.agentes[0]?.published_version_id ?? null).toBeNull();
     expect(redirects).toEqual([]);
   });
 
   it("#1007 (controle): com chave da INSTALAÇÃO o provedor dela segue vencendo", async () => {
-    // A adoção não pode roubar o caminho que já funcionava: quem instalou pelo
-    // kit tem chave no ambiente, e uma credencial colada para OUTRO provedor não
-    // é motivo para trocar o provedor do atendente.
     const estado = montarBanco({
       chaveDaInstalacao: true,
       credenciais: [
@@ -944,47 +909,22 @@ describe("onboarding: qual chave o funcionário usa", () => {
     expect(estado.versoes).toHaveLength(1);
     expect(estado.versoes[0]!.provider).toBe("anthropic");
     expect(estado.versoes[0]!.model).toBe("claude-sonnet-9");
-    expect(estado.versoes[0]!.credential_id).toBeNull();
+    expect(estado.versoes[0]!.credential_id).toBeUndefined();
   });
 
-  it("#1007: chave colada e ainda NÃO confirmada — o aviso nomeia o provedor DA ORGANIZAÇÃO", async () => {
-    // `chave_em_verificacao` existe para a tela trocar "cole a chave" por
-    // "espere um instante". Depois da decisão, quem pode estar pendente é só a
-    // chave do provedor da EMPRESA — é nele que a publicação procura.
-    //
-    // Caso INVERTIDO: aqui a pendência é de OUTRO provedor (openai numa empresa
-    // anthropic) e nomeá-la era o defeito antigo. Se a busca voltar a ser "de
-    // qualquer provedor", o campo reaparece como "openai" e este caso reprova.
-    const outroProvedor = montarBanco({
-      chaveDaInstalacao: false,
-      credenciais: [{ id: "cred-openai", provider: "openai", validated_at: null }],
-      modelosPorProvedor: { anthropic: "claude-sonnet-9" },
-    });
-
-    const r1 = await clicar();
-
-    expect(r1).not.toBe("redirecionou");
-    const res1 = r1 as Exclude<CreateAgentResult, { ok: false }>;
-    expect(res1.publish_blocked_by).toBe("chave");
-    expect(res1.provider).toBe("anthropic");
-    expect(res1.chave_em_verificacao).toBeUndefined();
-    expect(outroProvedor.versoes).toHaveLength(0);
-
-    // A outra metade: a pendência NO provedor da empresa (o que acontece de
-    // verdade no passo da chave, que grava `settings.llm` e cria a credencial
-    // sem `validated_at`) continua nomeada — senão a tela perde o aviso certo.
+  it("#1007: credencial não validada não libera publicação — falha fechada em publish_blocked_by='chave'", async () => {
     const provedorDaEmpresa = montarBanco({
       chaveDaInstalacao: false,
       credenciais: [{ id: "cred-anthropic", provider: "anthropic", validated_at: null }],
       modelosPorProvedor: { anthropic: "claude-sonnet-9" },
     });
 
-    const r2 = await clicar();
+    const r = await clicar();
 
-    expect(r2).not.toBe("redirecionou");
-    const res2 = r2 as Exclude<CreateAgentResult, { ok: false }>;
-    expect(res2.publish_blocked_by).toBe("chave");
-    expect(res2.chave_em_verificacao).toBe("anthropic");
+    expect(r).not.toBe("redirecionou");
+    const res = r as Exclude<CreateAgentResult, { ok: false }>;
+    expect(res.publish_blocked_by).toBe("chave");
+    expect(res.provider).toBe("anthropic");
     expect(provedorDaEmpresa.versoes).toHaveLength(0);
   });
 

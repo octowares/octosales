@@ -59,14 +59,9 @@ export async function criarFixtureDeOfertas(
       [ids.agent, org, nome, criador],
     );
     await client.query(
-      `insert into ai_provider_credentials(id,organization_id,provider,label,api_key_encrypted,api_key_iv,api_key_tag,api_key_last4,validated_at)
-       values($1,$2,'anthropic',$3,decode('00','hex'),decode('00','hex'),decode('00','hex'),'qa00',now())`,
-      [ids.credential, org, nome],
-    );
-    await client.query(
-      `insert into ai_agent_versions(id,organization_id,agent_id,version_number,system_prompt,provider,model,channel_session_id,status,tool_ids,pipeline_ids,created_by,credential_id)
-       values($1,$2,$3,1,'Responda usando as informações confirmadas da conversa.','anthropic','test-model',$4,'published',$5,$6,$7,$8)`,
-      [ids.version, org, ids.agent, ids.channel, ["crm_get_prospecting_site_audit"], [ids.pipeline], criador, ids.credential],
+      `insert into ai_agent_versions(id,organization_id,agent_id,version_number,system_prompt,provider,model,channel_session_id,status,tool_ids,pipeline_ids,created_by)
+       values($1,$2,$3,1,'Responda usando as informações confirmadas da conversa.','anthropic','test-model',$4,'published',$5,$6,$7)`,
+      [ids.version, org, ids.agent, ids.channel, ["crm_get_prospecting_site_audit"], [ids.pipeline], criador],
     );
     await client.query("update ai_agents set published_version_id=$1 where organization_id=$2 and id=$3", [ids.version, org, ids.agent]);
     const telefone = `+55119${String(parseInt(ids.contact.slice(0, 8), 16)).padStart(8, "0").slice(-8)}`;
@@ -157,7 +152,6 @@ export async function limparFixtureDeOfertas(pool: pg.Pool, f: FixtureDeOfertas)
     await executar("delete from contacts where organization_id=$1 and id=$2", [f.org, f.contact]);
     await executar("update ai_agents set published_version_id=null where organization_id=$1 and id=$2", [f.org, f.agent]);
     await executar("delete from ai_agents where organization_id=$1 and id=$2", [f.org, f.agent]);
-    await executar("delete from ai_provider_credentials where organization_id=$1 and id=$2", [f.org, f.credential]);
     await executar("delete from channel_sessions where organization_id=$1 and id=$2", [f.org, f.channel]);
     await executar("delete from crm_pipelines where organization_id=$1 and id=$2", [f.org, f.pipeline]);
   } finally {

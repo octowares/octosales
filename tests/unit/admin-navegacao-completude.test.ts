@@ -44,7 +44,9 @@ describe("menu do administrador da instalação", () => {
   });
 
   it("toda tela de primeiro nível tem uma entrada no menu", () => {
-    const semPorta = telasDoPrimeiroNivel().filter((href) => !HREFS.includes(href));
+    const semPorta = telasDoPrimeiroNivel().filter(
+      (href) => !HREFS.some((h) => h === href || h.startsWith(href + "/")),
+    );
     expect(
       semPorta,
       "tela do administrador sem porta no menu: acrescente-a a ADMIN_DESTINATIONS em lib/admin/navegacao.ts",

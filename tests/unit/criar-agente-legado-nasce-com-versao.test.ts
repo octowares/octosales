@@ -214,7 +214,6 @@ describe("POST /api/v1/ai/agents — Modo B (corpo com `version`)", () => {
           provider: "anthropic",
           model: "claude-sonnet-4-6",
           channel_session_id: null,
-          credential_id: null,
         },
       }),
     );

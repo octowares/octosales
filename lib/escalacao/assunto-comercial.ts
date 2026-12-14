@@ -131,7 +131,11 @@ export async function comercialExigeHumano(
   organizationId: string,
 ): Promise<boolean> {
   const { rows } = await db.query(
-    "select enabled from org_guardrail_layers where organization_id = $1 and layer = $2",
+    `select coalesce(
+       (select enabled from org_guardrail_layers where organization_id = $1 and layer = $2 limit 1),
+       (select guardrail_restricao_comercial from platform_ai_defaults where id = 1),
+       false
+     ) as enabled`,
     [organizationId, CAMADA_RESTRICAO_COMERCIAL],
   );
   return rows[0]?.enabled === true;
@@ -146,5 +150,13 @@ export async function comercialExigeHumanoViaSupabase(admin: SupabaseClient, org
     .eq("layer", CAMADA_RESTRICAO_COMERCIAL)
     .maybeSingle();
   if (error) throw new Error(error.message);
-  return (data as { enabled?: unknown } | null)?.enabled === true;
+  if (typeof (data as { enabled?: unknown } | null)?.enabled === "boolean") {
+    return (data as { enabled: boolean }).enabled;
+  }
+  const { data: defData } = await admin
+    .from("platform_ai_defaults")
+    .select("guardrail_restricao_comercial")
+    .eq("id", 1)
+    .maybeSingle();
+  return (defData as { guardrail_restricao_comercial?: unknown } | null)?.guardrail_restricao_comercial === true;
 }

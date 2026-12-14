@@ -2,33 +2,35 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import type { AgentRow } from "@/hooks/ai/useAgent";
-import type { CredentialRow } from "@/hooks/ai/useCredentials";
 import type { ChannelSessionLite } from "./AgentForm";
+
 export function LegacyRecovery({
   agent,
   channels,
-  credentials,
   hasVersion,
+  provedorPadrao,
+  modeloPadrao,
   readOnly,
 }: {
   agent: AgentRow;
   channels: ChannelSessionLite[];
-  credentials: CredentialRow[];
   hasVersion: boolean;
+  provedorPadrao?: string;
+  modeloPadrao?: string;
   readOnly?: boolean;
 }) {
   const t = useT(),
     router = useRouter(),
     [channel, setChannel] = useState(""),
-    [provider, setProvider] = useState(""),
-    [model, setModel] = useState(agent.model ?? ""),
-    [credential, setCredential] = useState(""),
     [busy, setBusy] = useState(false);
+
+  const provider = provedorPadrao?.trim() || "anthropic";
+  const model = modeloPadrao?.trim() || agent.model?.trim() || "claude-sonnet-4-6";
+
   async function recover() {
     setBusy(true);
     try {
@@ -36,7 +38,6 @@ export function LegacyRecovery({
         channel_id: channel,
         provider,
         model,
-        credential_id: credential || null,
       });
       router.refresh();
     } catch (e) {
@@ -82,40 +83,10 @@ export function LegacyRecovery({
                 ))}
               </select>
             </label>
-            <label className="text-sm">
-              {t("Provedor")}
-              <Input
-                value={provider}
-                placeholder="anthropic"
-                onChange={(e) => setProvider(e.target.value)}
-              />
-            </label>
-            <label className="text-sm">
-              {t("Modelo")}
-              <Input value={model} onChange={(e) => setModel(e.target.value)} />
-            </label>
-            <label className="text-sm">
-              {t("Credencial")}
-              <select
-                aria-label={t("Credencial da recuperação")}
-                className="mt-1 block w-full rounded-md border bg-background p-2"
-                value={credential}
-                onChange={(e) => setCredential(e.target.value)}
-              >
-                <option value="">{t("Chave da instalação (se configurada)")}</option>
-                {credentials
-                  .filter((c) => c.provider === provider)
-                  .map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.label}
-                    </option>
-                  ))}
-              </select>
-            </label>
           </div>
           <Button
             type="button"
-            disabled={readOnly || busy || !channel || !provider || !model}
+            disabled={readOnly || busy || !channel}
             onClick={recover}
           >
             {t(busy ? "Conferindo configuração…" : "Conferir e publicar configuração preservada")}

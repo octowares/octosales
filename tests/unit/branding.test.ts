@@ -983,6 +983,11 @@ const HOSTS_DECLARADOS: Record<string, EntradaDeHost> = {
     motivo:
       "endpoint da OpenRouter nos três caminhos que falam com ela (runtime, catálogo de modelos e prova de crédito). O `HTTP-Referer` da atribuição NÃO mora aqui — sai de env (OPENROUTER_APP_URL), e quem o defende é tests/unit/openrouter-atribuicao.test.ts.",
   },
+  "ai-gateway.vercel.sh": {
+    categoria: "FORNECEDOR",
+    motivo:
+      "endpoint padrão do Vercel AI Gateway na validação e execução de chaves globais da plataforma.",
+  },
   "models.dev": {
     categoria: "FORNECEDOR",
     motivo:
@@ -1127,6 +1132,11 @@ const HOSTS_DECLARADOS: Record<string, EntradaDeHost> = {
     categoria: "CONSOLE",
     motivo: "painel de chaves da Anthropic. Mesmo caso: é de onde a credencial do usuário sai.",
   },
+  "vercel.com": {
+    categoria: "CONSOLE",
+    motivo:
+      "painel onde o operador configura o Vercel AI Gateway (`ondePegarAChave` em lib/ai/pontos/provedores.ts). Endereço do fornecedor, não nosso.",
+  },
   "elevenlabs.io": {
     categoria: "CONSOLE",
     motivo:
@@ -1196,11 +1206,6 @@ const HOSTS_DECLARADOS: Record<string, EntradaDeHost> = {
     categoria: "AMOSTRA",
     motivo:
       "placeholder do campo de URL de redirecionamento do webhook: mesma natureza — amostra de formato, não destino que o produto busca.",
-  },
-  "mi-gateway.ejemplo.com": {
-    categoria: "AMOSTRA",
-    motivo:
-      "placeholder do campo de base URL de gateway OpenAI-compatible na tela de provedores: amostra do formato aceito.",
   },
   "meet.jit.si": {
     categoria: "AMOSTRA",
@@ -1554,7 +1559,6 @@ describe("catraca de host de terceiro no código que embarca", () => {
       // é quem abre o link. Crescimento escrito, como a regra pede.
       "meet.jit.si",
       "meusistema.com",
-      "mi-gateway.ejemplo.com",
       // Decisão escrita: a política de privacidade (`app/legal/privacy/page.tsx`) manda a
       // pessoa revogar o acesso ao Google em `/permissions`, que é onde o Google exige
       // que o texto aponte. O produto não fala com o host — quem abre o link é a pessoa
@@ -1583,6 +1587,8 @@ describe("catraca de host de terceiro no código que embarca", () => {
       // da rede na 1ª mensagem.
       "tiktok.com",
       "tusitio.com",
+      // Verificação de painel do Vercel AI Gateway (operador).
+      "vercel.com",
       // Exemplo de link do WhatsApp gerado pela tela de Conversões (#924). Está
       // aqui, e não em FORNECEDOR, porque o produto NÃO fala com esse host: quem
       // abre o link é o visitante do site. Crescimento escrito, como a regra pede.

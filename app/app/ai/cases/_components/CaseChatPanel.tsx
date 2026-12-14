@@ -256,16 +256,11 @@ export function CaseChatPanel({ caseId }: { caseId: string }) {
           que campo nenhum: gasta o clique e não diz onde configurar. É o estado
           de TODA instalação recém-feita. */}
       {semIa ? (
-        <div className="flex flex-col items-start gap-2">
-          <p className="text-sm text-muted-foreground">
-            {t(
-              "Nenhum provedor de IA está configurado. Peça a quem administra para configurar em IA › Provedores.",
-            )}
-          </p>
-          <a className="text-sm text-accent underline underline-offset-2" href="/app/ai/providers">
-            {t("Abrir IA › Provedores")}
-          </a>
-        </div>
+        <p className="text-sm text-muted-foreground">
+          {t(
+            "Nenhum provedor de IA está ativo na plataforma. Solicite ao administrador do sistema para configurar em /admin/ai.",
+          )}
+        </p>
       ) : null}
 
       {podePerguntar ? (

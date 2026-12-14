@@ -93,9 +93,9 @@ export async function resumoDoMoldeNoBanco(db: SupabaseClient, orgId: string): P
   try {
     const [funcoes, org] = await Promise.all([
       db
-        .from("ai_purpose_bindings")
+        .from("platform_ai_bindings")
         .select("purpose, provider, model_id, base_url, is_enabled")
-        .eq("organization_id", orgId),
+        .is("plan_id", null),
       db.from("organizations").select("settings").eq("id", orgId).maybeSingle(),
     ]);
     if (funcoes.error || org.error || !org.data) {

@@ -19,7 +19,7 @@ function db(opts: {
 }) {
   return {
     from(tabela: string) {
-      const alvo = tabela === "ai_provider_credentials" ? opts.creds : opts.models;
+      const alvo = tabela === "platform_ai_credentials_safe" ? opts.creds : opts.models;
       const resultado = { data: alvo?.data ?? [], error: alvo?.error ?? null };
       const builder: Record<string, unknown> = {};
       for (const m of ["select", "eq", "not", "is", "order"]) {

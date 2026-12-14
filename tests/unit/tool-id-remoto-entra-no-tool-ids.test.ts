@@ -116,7 +116,6 @@ const BASE = {
   system_prompt: "prompt de teste suficientemente longo",
   provider: "anthropic",
   model: "claude",
-  credential_id: null,
   channel_session_id: null,
 };
 

@@ -213,126 +213,18 @@ beforeEach(() => {
   comoOrg(ORG_A);
 });
 
-describe("POST /api/v1/ai/providers — a marca é da ORGANIZAÇÃO", () => {
-  it("(a) grava a marca em settings.llm.vision_models e o GET devolve a capacidade", async () => {
+describe("POST / GET /api/v1/ai/providers (tenant BYOK removido)", () => {
+  it("retorna 410 Gone no endpoint de tenant tanto no GET quanto no POST", async () => {
     comGatewayProprio(ORG_A);
 
-    const res = await POST(pedido({ provider: "custom", model_id: MODELO, supports_vision: true }));
-    expect(res.status).toBe(200);
+    const getRes = await GET();
+    expect(getRes.status).toBe(410);
+    expect((await getRes.json()).error.code).toBe("gone");
 
-    // A escrita foi na ORGANIZAÇÃO, no jsonb que já guarda a IA da empresa.
-    expect(banco.escritas).toHaveLength(1);
-    expect(banco.escritas[0]!.tabela).toBe("organizations");
-    const settings = settingsDaOrg(ORG_A) as {
-      llm: { vision_models?: string[]; default_model?: string; params?: unknown; enabled_models?: unknown };
-      branding?: unknown;
-    };
-    expect(settings.llm.vision_models).toEqual([MODELO]);
-    // MERGE nos dois níveis: nem o resto do `llm` nem os outros campos do
-    // `settings` (branding) foram apagados.
-    expect(settings.llm.default_model).toBe(MODELO_TEXTO);
-    expect(settings.llm.params).toEqual({ temperature: 0.2 });
-    expect(settings.llm.enabled_models).toEqual([MODELO_TEXTO]);
-    expect(settings.branding).toEqual({ nome: "Loja da Ana" });
-
-    // O GET é a lista que a tela desenha: o modelo do gateway aparece (ele não
-    // tem linha em `ai_models`) e vem com a capacidade da marca.
-    const leitura = await GET();
-    expect(leitura.status).toBe(200);
-    const corpo = corpoDoGet(await leitura.json());
-    expect(
-      corpo.data.modelos.find((m) => m.provider === "custom" && m.model_id === MODELO),
-    ).toMatchObject({ supports_vision: true });
-  });
-
-  it("(b) ISOLAMENTO: a marca da organização A não vale para a B", async () => {
-    comGatewayProprio(ORG_A);
-    comGatewayProprio(ORG_B);
-    // O pior caso: uma linha do catálogo GLOBAL para `custom` dizendo que o
-    // modelo enxerga imagens (ajuste manual antigo de outra empresa). Ela não
-    // pode responder por ninguém — é exatamente o vazamento que a decisão do
-    // mantenedor proíbe.
-    banco.modelos = [
-      { provider: "custom", model_id: MODELO, supports_vision: true, deprecated_at: null },
-    ];
-
-    comoOrg(ORG_A);
-    expect(
-      (await POST(pedido({ provider: "custom", model_id: MODELO, supports_vision: true }))).status,
-    ).toBe(200);
-
-    const daA = corpoDoGet(await (await GET()).json());
-    expect(
-      daA.data.modelos.find((m) => m.provider === "custom" && m.model_id === MODELO),
-    ).toMatchObject({ supports_vision: true });
-
-    // A B tem o MESMO modelo no gateway dela, e nenhuma marca. O GET da B
-    // mostra a capacidade desligada; a configuração dela nem foi tocada.
-    comoOrg(ORG_B);
-    const daB = corpoDoGet(await (await GET()).json());
-    expect(
-      daB.data.modelos.find((m) => m.provider === "custom" && m.model_id === MODELO),
-    ).toMatchObject({ supports_vision: false });
-    expect(marcasDeVisaoDe((settingsDaOrg(ORG_B) as { llm?: unknown }).llm)).toEqual([]);
-  });
-
-  it("(c) não escreve em ai_models e não muda o padrão da organização", async () => {
-    comGatewayProprio(ORG_A);
-
-    await POST(pedido({ provider: "custom", model_id: MODELO, supports_vision: true }));
-
-    // A invariante que a linha manual quebrava: `escolherModeloNoCatalogo` lê
-    // `ai_models` e, achando o modelo lá, trocava o padrão EFETIVO dos pontos
-    // que herdam o padrão da organização (medido pelo mantenedor no #5532).
-    // Sem linha nova, o catálogo fica como estava.
-    expect(banco.escritas.filter((e) => e.tabela === "ai_models")).toHaveLength(0);
-    expect(banco.modelos).toHaveLength(0);
-
-    const corpo = corpoDoGet(await (await GET()).json());
-    expect(corpo.data.padrao).toEqual({ provider: "custom", defaultModel: MODELO_TEXTO });
-  });
-
-  it("(d) recusa provedor diferente de custom — a capacidade dos demais vem do catálogo", async () => {
-    banco.bindings.push({
-      organization_id: ORG_A,
-      purpose: "agent_turn",
-      provider: "anthropic",
-      model_id: "claude-sonnet",
-    });
-
-    const res = await POST(
-      pedido({ provider: "anthropic", model_id: "claude-sonnet", supports_vision: true }),
-    );
-
-    expect(res.status).toBe(422);
-    const corpo = (await res.json()) as { error: { code: string; message: string } };
-    expect(corpo.error.code).toBe("provedor_sem_capacidade_manual");
-    expect(corpo.error.message).toMatch(/personalizado/);
-    expect(banco.escritas, "nada deveria ser gravado").toHaveLength(0);
-  });
-
-  it("(e) recusa modelo que não está configurado no provedor personalizado", async () => {
-    comGatewayProprio(ORG_A);
-
-    const res = await POST(
-      pedido({ provider: "custom", model_id: "modelo-inventado", supports_vision: true }),
-    );
-
-    expect(res.status).toBe(422);
-    const corpo = (await res.json()) as { error: { code: string; message: string } };
-    expect(corpo.error.code).toBe("modelo_nao_configurado");
-    expect(corpo.error.message).toMatch(/modelo-inventado/);
-    expect(banco.escritas, "nada deveria ser gravado").toHaveLength(0);
-  });
-
-  it("(e2) desmarcar tira o modelo da lista, sem tocar nos outros", async () => {
-    comGatewayProprio(ORG_A);
-    await POST(pedido({ provider: "custom", model_id: MODELO, supports_vision: true }));
-    await POST(pedido({ provider: "custom", model_id: MODELO_TEXTO, supports_vision: true }));
-
-    await POST(pedido({ provider: "custom", model_id: MODELO, supports_vision: false }));
-
-    expect(marcasDeVisaoDe((settingsDaOrg(ORG_A) as { llm?: unknown }).llm)).toEqual([MODELO_TEXTO]);
+    const postRes = await POST(pedido({ provider: "custom", model_id: MODELO, supports_vision: true }));
+    expect(postRes.status).toBe(410);
+    expect((await postRes.json()).error.code).toBe("gone");
+    expect(banco.escritas).toHaveLength(0);
   });
 });
 

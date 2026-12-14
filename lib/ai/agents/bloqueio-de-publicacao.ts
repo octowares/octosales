@@ -37,16 +37,11 @@ export type EstadoDaCredencial =
   "validated" | "validating" | "unvalidated" | "invalid" | "inactive";
 
 export interface ChaveDaVersao {
-  /** A pessoa escolheu "a chave desta instalação" (a do `.env`)? */
-  daInstalacao: boolean;
-  /** Esta instalação tem chave DESTE provedor no ambiente? */
+  /** Mantido para compatibilidade de chamadas; BYOK de tenant foi removido. */
+  daInstalacao?: boolean;
+  /** Esta instalação tem chave global configurada para este provedor? */
   instalacaoTemChaveDoProvedor: boolean;
-  /**
-   * O estado da credencial da organização escolhida. `null` = nenhuma linha
-   * casou com a escolha — o que, fora do caso `daInstalacao`, significa que não
-   * há chave escolhida.
-   */
-  estadoDaCredencialDaOrg: EstadoDaCredencial | null;
+  estadoDaCredencialDaOrg?: EstadoDaCredencial | null;
 }
 
 export interface NumeroDaVersao {
@@ -103,20 +98,8 @@ export function bloqueioDePublicacao(e: EntradaDoBloqueio): MotivoDeBloqueio | n
   if (!e.formularioValido) return { codigo: "formulario_invalido" };
   if (e.alteracoesNaoSalvas) return { codigo: "alteracoes_nao_salvas" };
 
-  if (e.chave.daInstalacao) {
-    // A escolha é legítima, mas só se a chave EXISTIR no ambiente. Publicar sem
-    // ela entrega um agente que morre em toda mensagem — a mesma recusa que a
-    // rota de versões faz com `lerAmbiente()`, e que o `publishAgentVersion`
-    // repete com `chaveDePlataforma`.
-    if (!e.chave.instalacaoTemChaveDoProvedor) {
-      return { codigo: "instalacao_sem_chave_do_provedor", provedor: e.provedor };
-    }
-  } else {
-    const estado = e.chave.estadoDaCredencialDaOrg;
-    if (estado === null) return { codigo: "sem_chave", provedor: e.provedor };
-    if (estado !== "validated") {
-      return { codigo: "chave_nao_utilizavel", provedor: e.provedor, estado };
-    }
+  if (!e.chave.instalacaoTemChaveDoProvedor) {
+    return { codigo: "instalacao_sem_chave_do_provedor", provedor: e.provedor };
   }
 
   // Canal explícito prevalece. Se não houver, SOMENTE um vínculo real com

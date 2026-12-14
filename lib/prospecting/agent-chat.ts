@@ -222,7 +222,7 @@ export async function chatAboutAgent(
     tenantId: orgId,
     purpose: "prospecting_agent_setup_chat",
     model: model.model,
-    llmOverride: { provider: model.provider, credentialId: model.credential_id },
+    llmOverride: { provider: model.provider },
     maxSteps: 1,
     maxOutputTokens: 2200,
     system: AGENT_CHAT_SYSTEM,

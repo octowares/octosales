@@ -665,10 +665,10 @@ export function RouterEditorClient({
               <p className="text-xs text-muted-foreground">
                 {classifierModels.length === 0
                   ? t(
-                      "Nenhuma chave de IA utilizável nesta organização — cadastre uma em Agentes IA › Credenciais para poder escolher o modelo.",
+                      "Nenhuma chave global de IA ativa na plataforma — solicite ao administrador para configurar em /admin/ai.",
                     )
                   : t(
-                      "Só aparecem modelos de provedores com chave cadastrada aqui. Se a conta do provedor estiver sem crédito, a identificação falha e tudo cai no fallback.",
+                      "Modelos disponíveis na plataforma. Se a conta do provedor estiver sem crédito, a identificação falha e tudo cai no fallback.",
                     )}
               </p>
             </div>
@@ -1283,9 +1283,9 @@ function EscolhasLadoALado({
         {/* Sem motivo, "não respondeu" não levava a lugar nenhum: o porquê (a
             chave, o crédito, o roteador sem intenções) está no cartão dele. */}
         {!jev.respondeu && (
-          <Link className="text-xs underline underline-offset-4" href="/app/ai/providers">
-            {t("Ver o motivo no cartão do Jev")}
-          </Link>
+          <p className="text-xs text-muted-foreground">
+            {t("Verifique a configuração global do Jev com o administrador da plataforma.")}
+          </p>
         )}
         {jev.respondeu && jev.confidence !== null && (
           <p className="text-xs text-muted-foreground">

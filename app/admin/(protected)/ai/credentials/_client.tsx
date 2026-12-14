@@ -1,0 +1,346 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { useT } from "@/hooks/i18n/useT";
+import {
+  PLATFORM_CREDENTIAL_PROVIDERS,
+  rotuloDoProvedorDaPlataforma,
+} from "@/lib/ai/plataforma/catalogo";
+import type { PlatformCredentialRow } from "@/lib/ai/plataforma/credenciais";
+import { ArrowsClockwise, Check, Key, Plus, Trash, XCircle } from "@/lib/ui/icons";
+
+interface Props {
+  initialCredentials: PlatformCredentialRow[];
+}
+
+export function AdminAiCredentialsClient({ initialCredentials }: Props) {
+  const t = useT();
+  const [credentials, setCredentials] = useState<PlatformCredentialRow[]>(initialCredentials);
+  const [provider, setProvider] = useState<string>("vercel_ai_gateway");
+  const [label, setLabel] = useState<string>("Gateway Principal");
+  const [apiKey, setApiKey] = useState<string>("");
+  const [baseUrl, setBaseUrl] = useState<string>("https://ai-gateway.vercel.sh/v1");
+  const [saving, setSaving] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+
+  const selectedMeta = PLATFORM_CREDENTIAL_PROVIDERS.find((p) => p.id === provider);
+
+  function handleProviderChange(nextProvider: string) {
+    setProvider(nextProvider);
+    const meta = PLATFORM_CREDENTIAL_PROVIDERS.find((p) => p.id === nextProvider);
+    if (meta?.defaultBaseUrl) {
+      setBaseUrl(meta.defaultBaseUrl);
+    } else {
+      setBaseUrl("");
+    }
+    setLabel(`${meta?.rotulo ?? nextProvider}`);
+    setFeedback(null);
+  }
+
+  async function refreshList() {
+    const res = await fetch("/api/v1/admin/ai/credentials", { cache: "no-store" });
+    const json = (await res.json()) as { ok?: boolean; data?: { credentials?: PlatformCredentialRow[] } };
+    if (res.ok && json.ok && json.data?.credentials) {
+      setCredentials(json.data.credentials);
+    }
+  }
+
+  async function handleCreate(e: FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/v1/admin/ai/credentials", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          provider,
+          label: label.trim(),
+          api_key: apiKey.trim(),
+          ...(baseUrl.trim() ? { base_url: baseUrl.trim() } : { base_url: null }),
+        }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        data?: { credential?: PlatformCredentialRow };
+        error?: { message?: string };
+      };
+      if (!res.ok || !json.ok || !json.data?.credential) {
+        setFeedback({
+          kind: "error",
+          text: json.error?.message ?? "Não foi possível validar e salvar a chave.",
+        });
+        return;
+      }
+      setApiKey("");
+      setFeedback({
+        kind: "ok",
+        text: `Chave validada e criptografada (${json.data.credential.models_available.length} modelos disponíveis).`,
+      });
+      await refreshList();
+    } catch {
+      setFeedback({ kind: "error", text: "Erro de comunicação ao salvar a credencial." });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleRevalidate(id: string) {
+    setBusyId(id);
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/v1/admin/ai/credentials/${id}/revalidate`, { method: "POST" });
+      const json = (await res.json()) as { ok?: boolean; error?: { message?: string } };
+      if (!res.ok || !json.ok) {
+        setFeedback({ kind: "error", text: json.error?.message ?? "Revalidação falhou." });
+      } else {
+        setFeedback({ kind: "ok", text: "Chave revalidada junto ao provedor." });
+      }
+      await refreshList();
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleToggleActive(cred: PlatformCredentialRow) {
+    setBusyId(cred.id);
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/v1/admin/ai/credentials/${cred.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ is_active: !cred.is_active }),
+      });
+      if (!res.ok) {
+        setFeedback({ kind: "error", text: "Falha ao alterar estado da credencial." });
+      }
+      await refreshList();
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleDelete(cred: PlatformCredentialRow) {
+    setBusyId(cred.id);
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/v1/admin/ai/credentials/${cred.id}`, { method: "DELETE" });
+      if (!res.ok) {
+        setFeedback({ kind: "error", text: "Não foi possível remover a credencial." });
+      } else {
+        setFeedback({ kind: "ok", text: `Credencial "${cred.label}" removida.` });
+      }
+      await refreshList();
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Plus size={18} aria-hidden />
+            {t("Adicionar chave global de provedor")}
+          </CardTitle>
+          <CardDescription>
+            {t(
+              "Toda chave é testada ao vivo no provedor, criptografada com AES-256-GCM e disponibilizada para o roteamento global e por plano.",
+            )}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleCreate} className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="platform-cred-provider">{t("Provedor")}</Label>
+              <select
+                id="platform-cred-provider"
+                value={provider}
+                onChange={(e) => handleProviderChange(e.target.value)}
+                className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              >
+                {PLATFORM_CREDENTIAL_PROVIDERS.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.rotulo}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="platform-cred-label">{t("Identificação interna")}</Label>
+              <Input
+                id="platform-cred-label"
+                value={label}
+                onChange={(e) => setLabel(e.target.value)}
+                placeholder={t("Ex.: Gateway Produção")}
+                required
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="platform-cred-key">{t("Chave de API (API key)")}</Label>
+              <Input
+                id="platform-cred-key"
+                type="password"
+                autoComplete="new-password"
+                value={apiKey}
+                onChange={(e) => setApiKey(e.target.value)}
+                placeholder={t("Cole a chave secreta do provedor")}
+                required
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="platform-cred-baseurl">
+                {t("Endpoint base")}{" "}
+                {selectedMeta?.requiresBaseUrl ? t("(obrigatório)") : t("(opcional)")}
+              </Label>
+              <Input
+                id="platform-cred-baseurl"
+                type="url"
+                value={baseUrl}
+                onChange={(e) => setBaseUrl(e.target.value)}
+                placeholder={selectedMeta?.defaultBaseUrl ?? "https://..."}
+                required={Boolean(selectedMeta?.requiresBaseUrl)}
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 sm:col-span-2">
+              {feedback ? (
+                <p
+                  className={
+                    feedback.kind === "ok"
+                      ? "flex items-center gap-1.5 text-sm text-emerald-600 dark:text-emerald-400"
+                      : "flex items-center gap-1.5 text-sm text-destructive"
+                  }
+                >
+                  {feedback.kind === "ok" ? <Check size={16} /> : <XCircle size={16} />}
+                  <span>{feedback.text}</span>
+                </p>
+              ) : (
+                <span className="text-xs text-muted-foreground">
+                  {t(
+                    "Fallback automático para variáveis de ambiente (.env) quando não houver chave ativa para o provedor.",
+                  )}
+                </span>
+              )}
+              <Button type="submit" disabled={saving || !apiKey.trim()}>
+                {saving ? t("Validando chave…") : t("Validar e salvar")}
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-medium text-muted-foreground">
+            {t("Chaves cadastradas")} ({credentials.length})
+          </h2>
+        </div>
+
+        {credentials.length === 0 ? (
+          <Card>
+            <CardContent className="flex flex-col items-center justify-center gap-2 py-10 text-center">
+              <Key size={28} className="text-muted-foreground" aria-hidden />
+              <p className="text-sm font-medium">
+                {t("Nenhuma chave global gravada no banco ainda")}
+              </p>
+              <p className="max-w-md text-xs text-muted-foreground">
+                {t(
+                  "Cadastre sua chave do Vercel AI Gateway ou provedor direto acima. Enquanto estiver vazio, o servidor usa as chaves configuradas no ambiente (.env).",
+                )}
+              </p>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="grid gap-3">
+            {credentials.map((cred) => {
+              const validada = Boolean(cred.validated_at) && !cred.validation_error;
+              const isBusy = busyId === cred.id;
+              return (
+                <Card key={cred.id} className={!cred.is_active ? "opacity-70" : undefined}>
+                  <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium">{cred.label}</span>
+                        <Badge variant="outline">{rotuloDoProvedorDaPlataforma(cred.provider)}</Badge>
+                        <code className="rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
+                          ••••{cred.api_key_last4}
+                        </code>
+                        {cred.is_active ? (
+                          validada ? (
+                            <Badge className="bg-emerald-600/15 text-emerald-700 hover:bg-emerald-600/20 dark:text-emerald-300">
+                              {t("Validada")}
+                            </Badge>
+                          ) : (
+                            <Badge variant="destructive">
+                              {t("Erro:")} {cred.validation_error ?? t("Não validada")}
+                            </Badge>
+                          )
+                        ) : (
+                          <Badge variant="secondary">{t("Desativada")}</Badge>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                        <span>
+                          {cred.models_available.length} {t("modelos disponíveis")}
+                        </span>
+                        {cred.base_url ? (
+                          <span>
+                            {t("Endpoint:")} {cred.base_url}
+                          </span>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={isBusy}
+                        onClick={() => handleRevalidate(cred.id)}
+                      >
+                        <ArrowsClockwise size={14} className="mr-1.5" aria-hidden />
+                        {t("Revalidar")}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={isBusy}
+                        onClick={() => handleToggleActive(cred)}
+                      >
+                        {cred.is_active ? t("Desativar") : t("Ativar")}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="text-destructive hover:text-destructive"
+                        disabled={isBusy}
+                        onClick={() => handleDelete(cred)}
+                      >
+                        <Trash size={14} aria-hidden />
+                        <span className="sr-only">{t("Excluir")}</span>
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

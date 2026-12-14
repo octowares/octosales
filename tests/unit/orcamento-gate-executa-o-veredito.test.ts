@@ -135,11 +135,24 @@ function poolFalso(estado: Estado) {
       // A query LEGADA — só alcançada quando a joinada levantou.
       return { rows: [{ llm: { provider: "anthropic", default_model: "claude-padrao" } }] };
     }
-    if (sql.includes("ai_purpose_bindings")) return { rows: [] };
-    if (sql.includes("ai_provider_credentials")) {
+    if (sql.includes("platform_ai_bindings")) return { rows: [] };
+    if (sql.includes("platform_ai_credentials")) {
       return {
         rows: estado.byok
-          ? [{ id: "cred-1", api_key_encrypted: Buffer.alloc(1), api_key_iv: Buffer.alloc(1), api_key_tag: Buffer.alloc(1) }]
+          ? [
+              {
+                id: "cred-1",
+                provider: "anthropic",
+                label: "Platform",
+                api_key_encrypted: Buffer.alloc(1),
+                api_key_iv: Buffer.alloc(1),
+                api_key_tag: Buffer.alloc(1),
+                base_url: null,
+                validated_at: "2026-10-01T00:00:00Z",
+                models_available: [],
+                is_active: true,
+              },
+            ]
           : [],
       };
     }
@@ -412,10 +425,10 @@ describe("o gate de orçamento lê ai_budgets e executa o veredito", () => {
       expect(r.sqls.some((s) => s.includes("fn_limite_do_plano"))).toBe(false);
     });
 
-    it("BYOK: a chave da organização nunca consulta o teto do plano", async () => {
+    it("BYOK global da plataforma segue sujeito ao teto do plano da organização", async () => {
       const r = await chamar({ byok: true, config: { modo: "off" }, plano: ESTOURADO });
-      expect(r.lancou).toBe(SENTINELA);
-      expect(r.sqls.some((s) => s.includes("fn_limite_do_plano"))).toBe(false);
+      expect(r.lancou).toBeInstanceOf(LlmBudgetExceededError);
+      expect(r.sqls.some((s) => s.includes("fn_limite_do_plano"))).toBe(true);
     });
 
     it("purpose isento segue mesmo com o plano estourado", async () => {

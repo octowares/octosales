@@ -87,8 +87,10 @@
  * (`ai_knowledge_versions.embedding_model`), a busca filtra por ele, e trocar de
  * provedor (`PUT /api/v1/ai/knowledge/provedor`) refaz a base inteira.
  */
-import { byteaToBuffer, decryptKey } from "@/lib/crypto/aes_gcm";
 import { OPENROUTER_BASE_URL } from "@/lib/ai/gateway";
+import { resolverBindingParaOrg } from "@/lib/ai/plataforma/bindings";
+import { resolverCredencialAtivaDaPlataforma } from "@/lib/ai/plataforma/credenciais";
+import { lerPadroesDaPlataforma } from "@/lib/ai/plataforma/padroes";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -220,13 +222,33 @@ export async function resolverChaveDeEmbedding(
   opcoes: { familia?: ProvedorDaBase | null } = {},
 ): Promise<ChaveDeEmbedding | null> {
   const avisos: string[] = [];
+  const admin = createAdminClient();
+  const padroes = await lerPadroesDaPlataforma({ admin });
   const familia =
     opcoes.familia !== undefined
       ? opcoes.familia
-      : ((await familiaDaBase(organizationId))?.familia ?? null);
+      : ((await familiaDaBase(organizationId))?.familia ?? padroes.embedding_family ?? null);
 
-  // 1 · A escolha explícita do painel — se for da família da base.
+  // 1 · A escolha explícita do painel global — se compatível com a família da base.
   const binding = await lerBindingDeEmbedding(ponto, organizationId);
+  if (binding?.provider === "vercel_ai_gateway" && familia !== "google") {
+    const gwCred = await resolverCredencialAtivaDaPlataforma({
+      admin,
+      provider: "vercel_ai_gateway",
+      credentialId: binding.credential_id,
+    });
+    if (gwCred || env.AI_GATEWAY_API_KEY) {
+      return {
+        apiKey: gwCred?.apiKey ?? null,
+        baseUrl: binding.base_url ?? gwCred?.baseUrl ?? (env.AI_GATEWAY_BASE_URL || null),
+        provedor: "gateway",
+        viaGateway: true,
+        origem: "binding_do_ponto",
+        rotulo: gwCred?.label ?? "Vercel AI Gateway",
+        avisos,
+      };
+    }
+  }
   if (binding?.credential_id) {
     const credencial = await decifrarCredencial(binding.credential_id, organizationId);
     if (credencial && familia !== null && provedorDaBase(credencial) !== familia) {
@@ -285,11 +307,26 @@ export async function resolverChaveDeEmbedding(
   };
 
   if (familia !== "google") {
-    // 2 · Credencial OpenAI da organização, sem exigir binding nenhum.
+    // 2 · Credencial OpenAI global da plataforma.
     const openAiDaOrg = await credencialDaOrganizacao(organizationId, "openai");
     if (openAiDaOrg) return daOrganizacao(openAiDaOrg);
 
-    // 3 · O gateway da instalação. A chave não sai daqui: o SDK a lê do process.env.
+    // 3 · Credencial Vercel AI Gateway da plataforma ou .env AI_GATEWAY_API_KEY.
+    const gwCred = await resolverCredencialAtivaDaPlataforma({
+      admin,
+      provider: "vercel_ai_gateway",
+    });
+    if (gwCred) {
+      return {
+        apiKey: gwCred.apiKey,
+        baseUrl: gwCred.baseUrl ?? (env.AI_GATEWAY_BASE_URL || null),
+        provedor: "gateway",
+        viaGateway: true,
+        origem: "gateway_da_instalacao",
+        rotulo: gwCred.label,
+        avisos,
+      };
+    }
     if (env.AI_GATEWAY_API_KEY) {
       return {
         apiKey: null,
@@ -378,9 +415,21 @@ function ehProvedorDeCredencial(p: unknown): p is ProvedorDeCredencial {
 // ---------------------------------------------------------------------------
 
 interface LinhaDeBinding {
+  provider: string;
   credential_id: string | null;
   model_id: string;
   base_url: string | null;
+}
+
+async function resolverBindingExplicitoDeEmbedding(
+  admin: ReturnType<typeof createAdminClient>,
+  organizationId: string,
+  purpose: PontoDeEmbedding,
+) {
+  const resolved = await resolverBindingParaOrg({ admin, organizationId, purpose });
+  if (!resolved) return null;
+  if (resolved.source !== "plan_purpose" && resolved.source !== "global_purpose") return null;
+  return resolved;
 }
 
 async function lerBindingDeEmbedding(
@@ -389,18 +438,16 @@ async function lerBindingDeEmbedding(
 ): Promise<LinhaDeBinding | null> {
   try {
     const admin = createAdminClient();
-    const { data } = await admin
-      .from("ai_purpose_bindings")
-      .select("credential_id, model_id, base_url")
-      .eq("organization_id", organizationId)
-      .eq("purpose", ponto)
-      .eq("is_enabled", true)
-      .maybeSingle();
-    return (data as LinhaDeBinding | null) ?? null;
+    const resolved = await resolverBindingExplicitoDeEmbedding(admin, organizationId, ponto);
+    if (!resolved) return null;
+    return {
+      provider: resolved.binding.provider,
+      credential_id: resolved.binding.credential_id,
+      model_id: resolved.binding.model_id,
+      base_url: resolved.binding.base_url,
+    };
   } catch (err) {
-    // Tabela ausente (clone sem o baseline aplicado) não pode derrubar a
-    // indexação — mas também não pode passar em silêncio.
-    logger.warn("[embedding] não consegui ler o binding do ponto", {
+    logger.warn("[embedding] não consegui ler o binding global do ponto", {
       organization_id: organizationId,
       purpose: ponto,
       motivo: err instanceof Error ? err.message : String(err),
@@ -411,45 +458,24 @@ async function lerBindingDeEmbedding(
 
 async function decifrarCredencial(
   credentialId: string,
-  organizationId: string,
+  _organizationId: string,
 ): Promise<{ apiKey: string; rotulo: string; provedor: ProvedorDeCredencial } | null> {
   try {
     const admin = createAdminClient();
-    const { data } = await admin
-      .from("ai_provider_credentials")
-      .select("provider, label, api_key_encrypted, api_key_iv, api_key_tag")
-      .eq("id", credentialId)
-      .eq("organization_id", organizationId)
-      .eq("is_active", true)
-      .not("validated_at", "is", null)
-      .maybeSingle();
-    if (!data || !ehProvedorDeCredencial(data.provider)) return null;
+    const cred = await resolverCredencialAtivaDaPlataforma({ admin, credentialId });
+    if (!cred || !ehProvedorDeCredencial(cred.provider)) return null;
     return {
-      apiKey: decryptKey({
-        ciphertext: byteaToBuffer(data.api_key_encrypted),
-        iv: byteaToBuffer(data.api_key_iv),
-        tag: byteaToBuffer(data.api_key_tag),
-      }),
-      rotulo: String((data as { label?: string }).label ?? ""),
-      provedor: data.provider,
+      apiKey: cred.apiKey,
+      rotulo: cred.label,
+      provedor: cred.provider,
     };
   } catch {
-    // Sem detalhe no log: qualquer eco aqui corre o risco de carregar material
-    // da credencial.
     return null;
   }
 }
 
-/**
- * A credencial ativa e validada da organização, OpenAI, OpenRouter ou Google.
- *
- * Desempate DETERMINÍSTICO pela mais antiga: com duas chaves e nenhuma escolha,
- * "a mais recente" faria o comportamento mudar sozinho no dia em que alguém
- * cadastrasse outra. A tela de Credenciais deixa desativar as excedentes; aqui o que
- * importa é não variar.
- */
 async function credencialDaOrganizacao(
-  organizationId: string,
+  _organizationId: string,
   provedor: ProvedorDeCredencial,
 ): Promise<{
   apiKey: string;
@@ -459,33 +485,12 @@ async function credencialDaOrganizacao(
 } | null> {
   try {
     const admin = createAdminClient();
-    const { data } = await admin
-      .from("ai_provider_credentials")
-      .select("id, label, api_key_encrypted, api_key_iv, api_key_tag")
-      .eq("organization_id", organizationId)
-      .eq("provider", provedor)
-      .eq("is_active", true)
-      .not("validated_at", "is", null)
-      .order("created_at", { ascending: true });
-
-    const linhas = (data ?? []) as Array<{
-      id: string;
-      label: string;
-      api_key_encrypted: unknown;
-      api_key_iv: unknown;
-      api_key_tag: unknown;
-    }>;
-    const primeira = linhas[0];
-    if (!primeira) return null;
-
+    const cred = await resolverCredencialAtivaDaPlataforma({ admin, provider: provedor });
+    if (!cred) return null;
     return {
-      apiKey: decryptKey({
-        ciphertext: byteaToBuffer(primeira.api_key_encrypted),
-        iv: byteaToBuffer(primeira.api_key_iv),
-        tag: byteaToBuffer(primeira.api_key_tag),
-      }),
-      rotulo: primeira.label,
-      quantas: linhas.length,
+      apiKey: cred.apiKey,
+      rotulo: cred.label,
+      quantas: 1,
       provedor,
     };
   } catch {

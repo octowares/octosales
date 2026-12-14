@@ -17,7 +17,6 @@ import { VersionHistory } from "./VersionHistory";
 import { ProposalsPanel } from "./ProposalsPanel";
 import type { AgentRow } from "@/hooks/ai/useAgent";
 import type { AgentVersionRow } from "@/hooks/ai/useAgentVersions";
-import type { CredentialRow } from "@/hooks/ai/useCredentials";
 
 interface Props {
   /** Funis da org, para a marcação de escopo do agente (spec 17 passo 3). */
@@ -43,12 +42,8 @@ interface Props {
   /** Rascunho anterior à publicada: existe, mas não abre nem publica. */
   draftObsoleto?: AgentVersionRow | null;
   versions: AgentVersionRow[];
-  credentials: CredentialRow[];
-  /** Provedores cuja chave veio na instalação — ver `AgentForm`. */
+  /** Provedores ativos configurados na plataforma — ver `AgentForm`. */
   provedoresDaInstalacao?: string[];
-  /** Os provedores que a instalação oferece — ver `AgentForm`. */
-  provedoresOferecidos?: readonly string[];
-  /** `settings.llm` da organização: decide o modo em que o editor abre — ver `AgentForm`. */
   provedorPadrao?: string;
   modeloPadrao?: string;
   channelSessions: ChannelSessionLite[];
@@ -89,9 +84,7 @@ export function AgentTabs(props: Props) {
           published={props.published}
           base={props.base}
           draftObsoleto={props.draftObsoleto}
-          credentials={props.credentials}
           provedoresDaInstalacao={props.provedoresDaInstalacao}
-          provedoresOferecidos={props.provedoresOferecidos}
           provedorPadrao={props.provedorPadrao}
           modeloPadrao={props.modeloPadrao}
           channelSessions={props.channelSessions}

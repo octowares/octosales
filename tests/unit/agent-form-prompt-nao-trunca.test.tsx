@@ -58,7 +58,6 @@ function montar() {
     <QueryClientProvider client={qc}>
       <AgentForm
         mode="create"
-        credentials={CREDENCIAIS as never}
         channelSessions={SESSOES as never}
       />
     </QueryClientProvider>,

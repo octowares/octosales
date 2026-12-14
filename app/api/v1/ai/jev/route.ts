@@ -349,6 +349,7 @@ export async function GET(): Promise<Response> {
   const { org } = authz;
 
   const db = await createClient();
+  const admin = createAdminClient();
 
   const lerSemana = async (): Promise<{ linhas: LinhaDaSemana[]; erro: string | null }> => {
     const linhas: LinhaDaSemana[] = [];
@@ -465,15 +466,9 @@ export async function GET(): Promise<Response> {
 
   const [orgRes, credsRes, semana, comparadasRes, iaDeSempre, percebidasRes, observacoes, percebidos, camadasRes, roteadoresRes, haQuemAtenda, fluxosRes, versoesEmCursoRes, roteadorTemIaDeSempre] = await Promise.all([
     db.from("organizations").select("settings").eq("id", org.orgId).maybeSingle(),
-    db
-      .from("ai_provider_credentials")
+    admin
+      .from("platform_ai_credentials_safe")
       .select("id, label, provider, is_active, validated_at, validation_error, created_at")
-      .eq("organization_id", org.orgId)
-      // Sem filtro por provedor DE PROPÓSITO: a origem escolhida decide qual
-      // provedor conta como "a chave do Jev", e o cartão também oferece
-      // reaproveitar a credencial OpenRouter da empresa — as duas se leem aqui,
-      // e a separação por provedor é feita em memória (evita uma segunda ida ao
-      // banco só para saber se a OpenRouter já tem chave).
       .eq("is_active", true),
     lerSemana(),
     // ponytail: `messages` não tem índice por (organização, data) — o plano lê
@@ -739,9 +734,8 @@ export async function PATCH(req: NextRequest): Promise<Response> {
     // funciona. Trocar para a origem que JÁ vale não é mutação (cai no
     // `Object.keys(mudanca).length === 0` abaixo).
     const { data: creds, error: credsErr } = await admin
-      .from("ai_provider_credentials")
+      .from("platform_ai_credentials_safe")
       .select("provider, is_active, validated_at, created_at")
-      .eq("organization_id", org.orgId)
       .eq("provider", provedorDaCredencial(corpo.origem))
       .eq("is_active", true);
     if (credsErr) return fail("query_failed", credsErr.message, 500, { requestId });
@@ -845,11 +839,8 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   if (corpo.ligado === false && atual.ligado) mudanca.ligado = false;
   if (corpo.ligado === true && !atual.ligado) {
     const { data: creds, error: credsErr } = await admin
-      .from("ai_provider_credentials")
+      .from("platform_ai_credentials_safe")
       .select("provider, is_active, validated_at, created_at")
-      .eq("organization_id", org.orgId)
-      // A credencial da ORIGEM escolhida: TypeSafe direto, ou a OpenRouter que a
-      // empresa já tem (issue #2947).
       .eq("provider", provedorDaCredencial(atual.origem))
       .eq("is_active", true);
     if (credsErr) return fail("query_failed", credsErr.message, 500, { requestId });

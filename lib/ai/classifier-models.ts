@@ -22,9 +22,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { listarModelosDaAssinaturaOuVazio } from "@/lib/ai/catalogo/modelos-da-assinatura";
 import { ehProvedorSuportado } from "@/lib/ai/pontos/provedores";
-import { PROVEDOR_POR_ASSINATURA } from "@/lib/ai/pontos/provedores";
 
 /** Um modelo oferecível, já com o provedor que precisa viajar junto dele. */
 export interface ClassifierModelOption {
@@ -43,13 +41,12 @@ export interface PlatformKeys {
 
 export async function listClassifierModels(
   db: SupabaseClient,
-  organizationId: string,
+  _organizationId: string,
   platformKeys: PlatformKeys,
 ): Promise<ClassifierModelOption[]> {
   const { data: creds, error: credErr } = await db
-    .from("ai_provider_credentials")
+    .from("platform_ai_credentials_safe")
     .select("provider")
-    .eq("organization_id", organizationId)
     .eq("is_active", true)
     .not("validated_at", "is", null);
   // Erro aqui NÃO vira lista vazia: sem credencial nenhuma a tela some com o
@@ -91,17 +88,5 @@ export async function listClassifierModels(
     }),
   );
 
-  if (!origemPorProvider.has(PROVEDOR_POR_ASSINATURA)) return fromCatalog;
-  // Falha na consulta do catálogo SIWC aqui vira lista vazia + log: o
-  // classificador sugere o catálogo global, não derruba a sessão de chat.
-  const accountModels = await listarModelosDaAssinaturaOuVazio(organizationId);
-  return [
-    ...fromCatalog,
-    ...accountModels.map((m) => ({
-      provider: m.provider,
-      model_id: m.model_id,
-      display_name: m.display_name,
-      origem: "org" as const,
-    })),
-  ];
+  return fromCatalog;
 }

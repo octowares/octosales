@@ -675,40 +675,6 @@ export const NAV_CATALOG = [
     // menu inteiro tem de caber em 900px (e2e `navegacao.spec.ts`).
   },
   {
-    href: "/app/ai/credentials",
-    label: "Credenciais",
-    description: "A chave do provedor de IA que os agentes usam para pensar.",
-    icon: "Key",
-    // VOLTOU para "ia"/"Montar o agente" na triagem, e a razão de quem tinha
-    // movido VENCEU em vez de estar errada: quando este PR nasceu, a tela não
-    // aparecia em hub nenhum e só se chegava nela digitando a URL. Depois
-    // disso a main ganhou o hub de IA, que a lista — e `tests/unit/nav-hub`
-    // cobra a entrada ali, inclusive em espanhol. Movê-la para "Sua empresa"
-    // agora tiraria a tela do lugar onde o hub promete que ela está.
-    group: "ia",
-    section: "Montar o agente",
-    minRole: "manager",
-  },
-  {
-    // O sistema chama modelo em 23 lugares e, até esta tela, a escolha vivia
-    // espalhada por três pilhas de código e sete variáveis de ambiente — não
-    // havia onde responder "quem usa IA aqui, e com qual chave?".
-    href: "/app/ai/providers",
-    label: "Provedores",
-    // O "Jev" vem cedo: o ⌘K mostra só o começo da descrição, e a versão
-    // longa cortava antes do nome — quem procurava "jev" achava, mas não via por quê.
-    description: "Ligue o Jev para decisões rápidas e escolha qual inteligência atende cada parte do sistema.",
-    icon: "Plugs",
-    group: "ia",
-    section: "Montar o agente",
-    minRole: "manager",
-    // SEM `sidebar: true`, como as outras nove telas deste grupo. Adicionar as
-    // duas telas novas à sidebar estourou a dobra em 900px — medido pelo e2e
-    // `navegacao.spec.ts`, que existe justamente porque agrupar o menu o faz
-    // crescer. Configurar provedor é tarefa de poucas vezes; o caminho é o hub
-    // "Ver tudo em IA", igual a Credenciais, Conhecimento, Memória e Skills.
-  },
-  {
     href: "/app/ai/knowledge/sources",
     label: "Conhecimento",
     description: "Os materiais que o agente consulta antes de responder sobre o seu negócio.",

@@ -64,10 +64,9 @@ export async function montarEstadoDaChave(
   const [chave, { data }] = await Promise.all([
     resolverChaveDeEmbedding(organizationId, "embedding_indexar", { familia }),
     supabase
-      .from("ai_provider_credentials_safe")
+      .from("platform_ai_credentials_safe")
       .select("id, provider, label, api_key_last4, validated_at, validation_error, is_active")
-      .eq("organization_id", organizationId)
-      .in("provider", ["openai", "openrouter", "google"])
+      .in("provider", ["vercel_ai_gateway", "openai", "openrouter", "google"])
       .order("created_at", { ascending: true }),
   ]);
   const credenciais = (data ?? []) as EstadoDaChave["credenciais_embedding"];

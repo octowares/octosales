@@ -19,6 +19,7 @@
 import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
 
 import {
+  Brain,
   Buildings,
   CalendarBlank,
   ChartBar,
@@ -35,6 +36,7 @@ import {
   Receipt,
   Scales,
   ShieldCheck,
+  Sparkle,
   Stack,
   Users,
   Warning,
@@ -42,7 +44,7 @@ import {
 } from "@/lib/ui/icons";
 import type { ModuloOpcional } from "@/lib/instalacao/modulos";
 
-export type AdminGrupoId = "operacao" | "clientes" | "canais" | "plataforma";
+export type AdminGrupoId = "operacao" | "clientes" | "canais" | "ia_global" | "plataforma";
 
 export interface AdminGrupo {
   id: AdminGrupoId;
@@ -60,6 +62,7 @@ export const ADMIN_GROUPS: readonly AdminGrupo[] = [
   { id: "operacao", label: "Operação" },
   { id: "clientes", label: "Clientes" },
   { id: "canais", label: "Canais" },
+  { id: "ia_global", label: "IA Global" },
   { id: "plataforma", label: "Plataforma" },
 ];
 
@@ -182,6 +185,29 @@ export const ADMIN_DESTINATIONS: readonly AdminDestination[] = [
     description: "Endereços da rede interna liberados para a instalação",
     group: "canais",
     icon: Plugs,
+  },
+
+  // ── IA Global (operador controla provedores, modelos e guardrails) ────────
+  {
+    href: "/admin/ai/credentials",
+    label: "Chaves de IA",
+    description: "Chaves globais de provedores (Vercel AI Gateway, OpenAI, Anthropic, ElevenLabs…)",
+    group: "ia_global",
+    icon: Sparkle,
+  },
+  {
+    href: "/admin/ai/models",
+    label: "Modelos e Planos",
+    description: "Roteamento global e por plano para conversa, Jev, embeddings e transcrição",
+    group: "ia_global",
+    icon: Brain,
+  },
+  {
+    href: "/admin/ai/defaults",
+    label: "Padrões e Guardrails",
+    description: "Guardrails semânticos ao vivo, temperatura, playbook global e Jev",
+    group: "ia_global",
+    icon: ShieldCheck,
   },
 
   // ── Plataforma (configuração da instalação) ───────────────────────────────

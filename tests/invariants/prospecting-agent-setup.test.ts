@@ -39,7 +39,7 @@ function publicationClient(failOnce = false): SupabaseClient {
         },
         async maybeSingle() {
           const { rows } = await pool.query(
-            "select provider,credential_id from ai_agent_versions where organization_id=$1 and agent_id=$2 and id=$3",
+            "select provider,model from ai_agent_versions where organization_id=$1 and agent_id=$2 and id=$3",
             [filters.organization_id, filters.agent_id, filters.id],
           );
           return { data: rows[0] ?? null, error: null };

@@ -19,13 +19,12 @@ import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { codigoDoEscopo, mensagemDoEscopo, validarEscopoDaVersao } from "@/lib/ai/agents/escopo";
 import { versionCreateSchema } from "@/lib/ai/agents/validation";
-import { lerAmbiente } from "@/lib/instalacao/ambiente";
 import { traduzir } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
 const VERSION_COLUMNS =
-  "id, organization_id, agent_id, version_number, system_prompt, provider, model, credential_id, tool_ids, trigger_config, channel_session_id, max_steps, token_budget, cost_budget_cents, history_message_window, history_token_window, handoff_keywords, handoff_tool_enabled, handoff_legal_enabled, proposal_ai_draft_enabled, cases_enabled, split_messages, split_max_chars, followup, voz_enabled, voz_quando, operator_enabled, operator_model, operator_tool_ids, status, published_at, superseded_at, created_at, created_by,pipeline_ids,knowledge_source_ids,skill_names,image_vision_enabled,provisioning_origin,inbound_debounce_ms,reply_min_interval_ms";
+  "id, organization_id, agent_id, version_number, system_prompt, provider, model, tool_ids, trigger_config, channel_session_id, max_steps, token_budget, cost_budget_cents, history_message_window, history_token_window, handoff_keywords, handoff_tool_enabled, handoff_legal_enabled, proposal_ai_draft_enabled, cases_enabled, split_messages, split_max_chars, followup, voz_enabled, voz_quando, operator_enabled, operator_model, operator_tool_ids, status, published_at, superseded_at, created_at, created_by,pipeline_ids,knowledge_source_ids,skill_names,image_vision_enabled,provisioning_origin,inbound_debounce_ms,reply_min_interval_ms";
 
 const UUID_RX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -128,30 +127,11 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
       .limit(1)
       .maybeSingle();
 
-    // ⚠️ FALHA FECHADA: `credential_id: null` significa "usa a chave da
-    // instalação". Se ela não existir para este provedor, a versão seria
-    // publicada para morrer em toda mensagem — e o dono só descobriria com o
-    // primeiro cliente. O schema valida FORMA; quem conhece o ambiente do
-    // servidor é esta rota.
-    if (v.credential_id === null && lerAmbiente().chavesDeProvedor[v.provider] !== true) {
-      return fail(
-        "credential_required",
-        `Esta instalação não tem chave de ${v.provider} no ambiente. Cadastre uma chave em IA › Credenciais ou escolha outra empresa de inteligência artificial.`,
-        422,
-        { requestId },
-      );
-    }
-
-    // O escopo aponta para coisas que EXISTEM nesta organização. Sem esta
-    // conferência, um id de outra organização (ou de um material apagado) entra
-    // no array, a versão é publicada, e o assistente não acha nada — sem erro,
-    // com a tela mostrando a marcação como se estivesse valendo.
     const escopo = await validarEscopoDaVersao(admin, organizationId, {
       provider: v.provider,
       pipeline_ids: v.pipeline_ids,
       knowledge_source_ids: v.knowledge_source_ids,
       skill_names: v.skill_names,
-      credential_id: v.credential_id,
       channel_session_id: v.channel_session_id,
     });
     if (!escopo.ok) {
@@ -169,7 +149,6 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
         system_prompt: v.system_prompt,
         provider: v.provider,
         model: v.model,
-        credential_id: v.credential_id,
         tool_ids: v.tool_ids,
         trigger_config: v.trigger_config ?? undefined,
         channel_session_id: v.channel_session_id,

@@ -12,7 +12,6 @@
  * O documento nomeia o OPERADOR — e, quando ele publicou a política dele, é a
  * dele que vale.
  */
-import { env } from "@/lib/env";
 import { valorDaInstalacao } from "@/lib/instalacao/config";
 import { marcaDaSaida } from "@/lib/branding/saida";
 import { loadAuthUser, orgAtivaSemPortao } from "@/lib/auth/server";
@@ -408,7 +407,7 @@ export async function provedoresAtivosDaInstalacao(
   ambiente: FonteDeAmbiente = process.env,
 ): Promise<string[] | null> {
   const { data, error } = await db
-    .from("ai_provider_credentials")
+    .from("platform_ai_credentials_safe")
     .select("provider")
     .eq("is_active", true)
     .not("validated_at", "is", null);

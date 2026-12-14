@@ -521,49 +521,30 @@
         },
         {
           "id": "p2",
-          "titulo": "A inteligência e a chave",
-          "texto": "Em \"A inteligência que ele usa\" você escolhe a empresa de inteligência artificial, o modelo e a \"Chave de acesso\", que é o código da sua conta nessa empresa. Nesta instalação de exemplo nenhuma chave foi cadastrada. Por isso aparecem o aviso em vermelho e o link \"Cadastrar credencial anthropic\", que leva à tela onde você cola a chave. Sem chave, o agente não consegue salvar mudanças.",
-          "dica": "Se a chave foi colocada durante a instalação do sistema, ela aparece na lista como \"A chave desta instalação\".",
+          "titulo": "Infraestrutura de IA global",
+          "texto": "Os provedores, chaves e modelos dos agentes agora são gerenciados globalmente pelo operador da plataforma. Aqui no agente você foca no comportamento dele: nome, descrição, prompt do sistema e número de WhatsApp conectado.",
+          "dica": "Se o provedor global estiver sem chave configurada no servidor, o operador ajusta em IA Global no painel Admin.",
           "antes": [
             {
               "acao": "rolar",
               "alvo": {
-                "rotulo": "Chave de acesso",
-                "exato": true
+                "testid": "contador-do-prompt"
               }
             }
           ],
           "destaques": [
             {
               "alvo": {
-                "rotulo": "Empresa de inteligência artificial"
+                "rotulo": "Descrição"
               },
-              "rotulo": "Empresa de IA",
+              "rotulo": "Resumo do agente",
               "tipo": "caixa"
             },
             {
               "alvo": {
-                "rotulo": "Chave de acesso",
-                "exato": true
+                "testid": "contador-do-prompt"
               },
-              "rotulo": "A chave da sua conta",
-              "tipo": "caixa"
-            },
-            {
-              "alvo": {
-                "role": "link",
-                "nome": "Cadastrar credencial anthropic",
-                "exato": true
-              },
-              "rotulo": "Cadastrar a chave",
-              "tipo": "seta"
-            },
-            {
-              "alvo": {
-                "texto": "^Esta instalação não tem chave de anthropic",
-                "regex": true
-              },
-              "rotulo": "Falta a chave",
+              "rotulo": "Limite de instruções",
               "tipo": "caixa"
             }
           ]

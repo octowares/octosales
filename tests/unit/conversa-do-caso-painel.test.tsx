@@ -167,13 +167,9 @@ describe("CaseChatPanel — instalação fresca, sem chave de IA", () => {
 
     expect(
       screen.getByText(
-        "Nenhum provedor de IA está configurado. Peça a quem administra para configurar em IA › Provedores.",
+        "Nenhum provedor de IA está ativo na plataforma. Solicite ao administrador do sistema para configurar em /admin/ai.",
       ),
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Abrir IA › Provedores" })).toHaveAttribute(
-      "href",
-      "/app/ai/providers",
-    );
   });
 });
 

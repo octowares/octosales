@@ -1,10 +1,10 @@
 /**
- * Config LLM por org, pós-fusão (PORT-NOTES): a credencial BYOK vive em
- * `ai_provider_credentials` do CRM (AES-256-GCM via lib/crypto/aes_gcm — colunas
- * api_key_encrypted/api_key_iv/api_key_tag) e os knobs de modelo/params vivem em
- * `organizations.settings->'llm'`. Sem BYOK, o fallback é a chave de plataforma
- * do env (ANTHROPIC_API_KEY ou OPENAI_API_KEY, conforme o provider). O plaintext da chave
- * existe apenas em memória do processo no instante da chamada; nunca em log.
+ * Config LLM efetiva da organização no edge: knobs em `organizations.settings->'llm'`
+ * + credencial ativa/validada exclusivamente do operador em `platform_ai_credentials`
+ * (AES-256-GCM via `lib/crypto/aes_gcm`) e padrões globais de `platform_ai_defaults`.
+ * Sem credencial cadastrada no banco, cai nas variáveis de ambiente da instalação
+ * (`.env`). BYOK de tenant foi removido; chaves existem apenas em `/admin/ai/credentials`.
+ * Plaintext existe apenas em memória no instante da chamada e nunca em log.
  *
  * O TETO **não** mora mais no jsonb: desde a migration 0159 ele é
  * `ai_budgets` (teto, modo, carência, limiar), lido aqui pelo mesmo round-trip
@@ -17,15 +17,11 @@
  */
 import type pg from 'pg';
 
-import { lerLoginCodexRenovandoSeProxima } from '@/lib/ai/credenciais/login-codex';
-import { PROVEDOR_POR_ASSINATURA } from '@/lib/ai/pontos/provedores';
-import { PROVEDOR_DE_RESERVA_DA_ASSINATURA } from '@/lib/ai/pontos/reserva-da-assinatura';
+import { resolverCredencialAtivaDaPlataforma } from '@/lib/ai/plataforma/credenciais';
+import { lerPadroesDaPlataforma } from '@/lib/ai/plataforma/padroes';
 import { marcasDeVisaoDe } from '@/lib/ai/pontos/visao-da-organizacao';
-import type { TokensDoCodex } from '@/lib/ai/pontos/pkce-da-assinatura';
 import { z } from 'zod';
 
-import { byteaToBuffer, decryptKey } from '@/lib/crypto/aes_gcm';
-import { createAdminClient } from '@/lib/supabase/admin';
 import {
   LIMIAR_PADRAO_PCT,
   normalizarChaveDeOrcamento,
@@ -57,6 +53,8 @@ export interface LlmEdgeConfig {
    * era mudo: 5 tentativas, `media_derived_status='failed'`, zero avisos.
    */
   openrouterApiKey?: string;
+  vercelAiGatewayApiKey?: string;
+  vercelAiGatewayBaseUrl?: string;
   /**
    * TTL do prefixo estável de cache (knob LLM_CACHE_TTL). Opcional para quem
    * monta a config na mão (testes) — o seam aplica a doutrina '1h' quando ausente.
@@ -103,6 +101,8 @@ export function llmEdgeConfigFromEnv(env: {
   ANTHROPIC_API_KEY?: string;
   OPENAI_API_KEY?: string;
   OPENROUTER_API_KEY?: string;
+  AI_GATEWAY_API_KEY?: string;
+  AI_GATEWAY_BASE_URL?: string;
   LLM_CACHE_TTL?: string;
   AI_BUDGET_ENFORCEMENT?: string;
   DEEPSEEK_THINKING?: string;
@@ -124,6 +124,8 @@ export function llmEdgeConfigFromEnv(env: {
     ...(env.ANTHROPIC_API_KEY ? { anthropicApiKey: env.ANTHROPIC_API_KEY } : {}),
     ...(env.OPENAI_API_KEY ? { openaiApiKey: env.OPENAI_API_KEY } : {}),
     ...(env.OPENROUTER_API_KEY ? { openrouterApiKey: env.OPENROUTER_API_KEY } : {}),
+    ...(env.AI_GATEWAY_API_KEY ? { vercelAiGatewayApiKey: env.AI_GATEWAY_API_KEY } : {}),
+    ...(env.AI_GATEWAY_BASE_URL ? { vercelAiGatewayBaseUrl: env.AI_GATEWAY_BASE_URL } : {}),
     cacheTtl: ttl,
     deepseekThinking: raciocinio,
     esquemaSemPadrao: semPadrao === undefined ? ESQUEMA_SEM_PADRAO_PADRAO : semPadrao === 'on',
@@ -140,7 +142,7 @@ export class LlmNotConfiguredError extends Error {
   override readonly name = 'llm_not_configured';
   constructor() {
     super(
-      'org sem credencial LLM utilizável — cadastre uma chave BYOK ativa/validada em ai_provider_credentials ou defina ANTHROPIC_API_KEY / OPENAI_API_KEY (fallback de plataforma, conforme o provider do modelo)',
+      'org sem credencial LLM utilizável — cadastre uma chave global em /admin/ai/credentials (platform_ai_credentials) ou defina ANTHROPIC_API_KEY / OPENAI_API_KEY / AI_GATEWAY_API_KEY',
     );
   }
 }
@@ -381,127 +383,39 @@ export async function resolveOrgLlmConfig(
   // da organização, senão o `.env` da instalação). Sem nenhuma das duas a
   // escada termina em `LlmNotConfiguredError` — o erro de sempre, sem inventar
   // outro.
-  if (provider === PROVEDOR_POR_ASSINATURA) {
-    let tokens: TokensDoCodex | null = null;
-    try {
-      tokens = await lerLoginCodexRenovandoSeProxima({ admin: createAdminClient(), orgId: organizationId });
-    } catch {
-      // "Resolvedor nunca lança": se o Supabase não responder, a assinatura
-      // está indisponível — e indisponível é justamente o caso que a reserva
-      // existe para atender.
-      tokens = null;
-    }
-    if (tokens !== null) {
-      return {
-        provider,
-        apiKey: tokens.access_token,
-        baseUrl: null,
-        origemDaChave: 'credencial_da_organizacao',
-        defaultModel: settings.default_model ?? null,
-        visionModels: marcasDeVisaoDe(linha?.llm),
-        params: settings.params,
-        enabledModels: settings.enabled_models,
-        orcamento,
-        orcamentoIndisponivelPorque,
-      };
-    }
-    return resolveOrgLlmConfig(db, cfg, organizationId, {
-      ...override,
-      provider: PROVEDOR_DE_RESERVA_DA_ASSINATURA,
-      // A reserva é a chave da EMPRESA (ou a da instalação), nunca a linha do
-      // login: `credentialId` apontando para ela tentaria decifrar o JSON dos
-      // tokens como chave de API — a recusa que a 04x/1672 já tem por outra
-      // porta, repetida aqui por não haver porta única.
-      credentialId: null,
-    });
-  }
-
-  // Credencial: a ESCOLHIDA na versão publicada quando houver (ainda exigindo
-  // ativa+validada — publish valida, mas a credencial pode ser revogada depois);
-  // senão a mais recente ativa/validada do provider. Sempre escopada pela org.
-  const { rows: credRows } = override?.credentialId
-    ? await db.query<{
-        id: string;
-        api_key_encrypted: unknown;
-        api_key_iv: unknown;
-        api_key_tag: unknown;
-      }>(
-        // O CAMPO POR credentialId (#1672, item 9): a busca filtrava só por
-        // empresa + id, SEM `provider`. Um vínculo apontando para a linha do
-        // login por assinatura decifraria o JSON dos tokens e o mandaria como
-        // CHAVE DE API. Com o filtro, e com o do caminho de baixo, a linha do
-        // login é invisível para o resolvedor — ligado ou desligado o
-        // interruptor da instalação — e só o leitor próprio
-        // (`lib/ai/credenciais/login-codex.ts`) a enxerga.
-        `select id, api_key_encrypted, api_key_iv, api_key_tag
-         from ai_provider_credentials
-         where organization_id = $1 and id = $2
-           and provider <> '${PROVEDOR_POR_ASSINATURA}'
-           and is_active and validated_at is not null
-         limit 1`,
-        [organizationId, override.credentialId],
-      )
-    : await db.query<{
-        id: string;
-        api_key_encrypted: unknown;
-        api_key_iv: unknown;
-        api_key_tag: unknown;
-      }>(
-        // Mesma recusa do caminho de cima, pela outra porta (#1672, item 9):
-        // se um dia `settings.llm.provider` apontar para o provedor de login,
-        // esta query devolveria o par de tokens como se fosse chave.
-        `select id, api_key_encrypted, api_key_iv, api_key_tag
-         from ai_provider_credentials
-         where organization_id = $1 and provider = $2
-           and provider <> '${PROVEDOR_POR_ASSINATURA}'
-           and is_active and validated_at is not null
-         order by created_at desc
-         limit 1`,
-        [organizationId, provider],
-      );
+  // BYOK é exclusivo do operador (`platform_ai_credentials`) com fallback em `.env`.
+  const cred = await resolverCredencialAtivaDaPlataforma({
+    pool: db,
+    provider,
+    credentialId: override?.credentialId,
+  });
 
   let apiKey: string;
-  // Atribuída junto com a chave, em cada degrau: a origem é um fato de QUAL
-  // ramo escolheu a chave, e só este ponto sabe isso sem adivinhar.
-  let origemDaChave: OrigemDaChaveLlm;
-  const cred = credRows[0];
-  if (cred !== undefined) {
-    apiKey = decryptKey({
-      ciphertext: byteaToBuffer(cred.api_key_encrypted),
-      iv: byteaToBuffer(cred.api_key_iv),
-      tag: byteaToBuffer(cred.api_key_tag),
-    });
-    origemDaChave = 'credencial_da_organizacao';
+  const origemDaChave: OrigemDaChaveLlm = 'chave_da_instalacao';
+  let baseUrl: string | null = null;
+
+  if (cred !== null) {
+    apiKey = cred.apiKey;
+    baseUrl = cred.baseUrl;
+  } else if (provider === 'vercel_ai_gateway' && cfg.vercelAiGatewayApiKey) {
+    apiKey = cfg.vercelAiGatewayApiKey;
+    baseUrl = cfg.vercelAiGatewayBaseUrl ?? null;
   } else if (provider === 'anthropic' && cfg.anthropicApiKey) {
     apiKey = cfg.anthropicApiKey;
-    origemDaChave = 'chave_da_instalacao';
   } else if (provider === 'openai' && cfg.openaiApiKey) {
     apiKey = cfg.openaiApiKey;
-    origemDaChave = 'chave_da_instalacao';
   } else if (provider === 'openrouter' && cfg.openrouterApiKey) {
     apiKey = cfg.openrouterApiKey;
-    origemDaChave = 'chave_da_instalacao';
   } else {
     throw new LlmNotConfiguredError();
   }
 
-  // O ENDEREÇO do provedor personalizado (#1642), na mesma linha da chave que
-  // acima. Query separada e condicionada ao provider: se o clone ainda não
-  // aplicou a 0413, só este caminho novo sente a falta (o erro vira `null` e o
-  // registry recusa a chamada com a frase certa) — os quatro nativos seguem sem
-  // tocar numa coluna que ainda não existe.
-  let baseUrl: string | null = null;
-  if (provider === "custom" && cred !== undefined) {
-    try {
-      const { rows: urlRows } = await db.query<{ base_url: string | null }>(
-        `select base_url from ai_provider_credentials where id = $1 and organization_id = $2 limit 1`,
-        [cred.id, organizationId],
-      );
-      baseUrl = urlRows[0]?.base_url ?? null;
-    } catch {
-      baseUrl = null;
-    }
-  }
+  const padroes = await lerPadroesDaPlataforma({ pool: db }).catch(() => null);
+  const mergedParams: Record<string, unknown> = {
+    ...(padroes?.default_temperature != null ? { temperature: padroes.default_temperature } : {}),
+    ...(padroes?.default_max_tokens != null ? { maxOutputTokens: padroes.default_max_tokens } : {}),
+    ...settings.params,
+  };
 
   return {
     provider,
@@ -509,29 +423,14 @@ export async function resolveOrgLlmConfig(
     baseUrl,
     origemDaChave,
     defaultModel: settings.default_model ?? null,
-    params: settings.params,
+    params: mergedParams,
     enabledModels: settings.enabled_models,
-    // Marca de visão da ORGANIZAÇÃO (#5523): mora no mesmo jsonb, não em
-    // `ai_models` (catálogo da instalação, que vale para todas as empresas).
     visionModels: marcasDeVisaoDe(linha?.llm),
     orcamento,
     orcamentoIndisponivelPorque,
   };
 }
 
-/**
- * A EMPRESA TEM CHAVE DE RESERVA? — o `temChaveDeReserva` da política da queda
- * (`decidirQuedaDoProvedor`), respondido pela própria escada de resolução em
- * vez de por um SELECT solto.
- *
- * `true` = resolve o provedor `openai` desta organização (credencial da
- * empresa, e senão o `.env` da instalação). `false` = `LlmNotConfiguredError`,
- * o mesmo erro que a chamada encontraria sem a reserva.
- *
- * É a pergunta de quem está prestes a perder a assinatura: se ela for `false`,
- * não há para onde cair e a conversa passa para um humano (item 3 da issue) —
- * decisão tomada a partir do motivo, nunca aqui.
- */
 export async function temChaveDeReserva(
   db: pg.Pool,
   cfg: LlmEdgeConfig,
@@ -539,7 +438,7 @@ export async function temChaveDeReserva(
 ): Promise<boolean> {
   try {
     const reserva = await resolveOrgLlmConfig(db, cfg, organizationId, {
-      provider: PROVEDOR_DE_RESERVA_DA_ASSINATURA,
+      provider: 'openai',
       credentialId: null,
     });
     return reserva.apiKey.length > 0;

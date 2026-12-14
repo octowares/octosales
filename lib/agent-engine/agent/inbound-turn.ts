@@ -428,6 +428,7 @@ import {
   criarParadaAposEnvioFinal,
   type ModoDaParada,
 } from './parada-apos-envio';
+import { lerPadroesDaPlataforma } from '@/lib/ai/plataforma/padroes';
 
 /**
  * A descrição da ferramenta `request_human_handoff` nos DOIS lados da chave por
@@ -3832,17 +3833,28 @@ async function executarTurnoDoAgente(
   // abertura anuncia ao modelo que o cliente mandou `[audio]`.
   await esperarMidiaDoTurno();
 
+  let guardrailsGlobais: NonNullable<Awaited<ReturnType<typeof lerPadroesDaPlataforma>>>['default_guardrails'] = [];
   const [playbook, [skills, inboundDoJob], orgMemory, [previous, leadState]] =
     await Promise.all([
       (async () => {
+        const padroes = await lerPadroesDaPlataforma({ pool }).catch(() => null);
+        guardrailsGlobais = padroes?.default_guardrails ?? [];
         const prospectingContext =
           !preview && input.conversationId
             ? await prospectingConversationContext(pool, tenantId, input.conversationId)
             : '';
+        const defaultPrompt =
+          agentConfig === null ? padroes?.default_agent_system_prompt?.trim() || null : null;
+        const agentLayer =
+          agentConfig !== null
+            ? agentConfig.systemPrompt + prospectingContext
+            : defaultPrompt
+              ? defaultPrompt + prospectingContext
+              : undefined;
         return loadPlaybook(
           pool,
           tenantId,
-          agentConfig !== null ? { agentLayer: agentConfig.systemPrompt + prospectingContext } : undefined,
+          agentLayer !== undefined ? { agentLayer } : undefined,
         );
       })(),
       // Skills situacionais (F3-09): índice (name+description) SEMPRE residente — vai junto do
@@ -5956,6 +5968,18 @@ async function executarTurnoDoAgente(
             !decidePromise({ candidate: body, table: promiseTable }).allow
           ) {
             outOfTablePromiseAttempted = true;
+          }
+          for (const g of guardrailsGlobais) {
+            if (g.kind !== 'regex_output_block') continue;
+            try {
+              const rx = new RegExp(g.pattern, g.flags ?? 'i');
+              if (rx.test(body)) {
+                dupTrava.liberar(body);
+                return { ok: false, error: { code: 'guardrail_vetoed', message: g.reason } };
+              }
+            } catch {
+              // Ignora regex inválida sem derrubar o turno.
+            }
           }
         } catch (err) {
           // EXCEÇÃO PRÉ-CADEIA (revisão do #2996, item 6): nada saiu — a reserva

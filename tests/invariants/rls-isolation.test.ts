@@ -433,10 +433,7 @@ beforeAll(() => {
         end if;
 
         -- voip_trunk_settings (migration 0349): credenciais do trunk SIP da
-        -- organizacao. PK e o proprio organization_id (um trunk por org), e a
-        -- senha cifrada tem o MESMO esquema de ai_provider_credentials -- os
-        -- bytea aqui sao so preenchimento minimo pra satisfazer os NOT NULL,
-        -- nunca material real.
+        -- organizacao. PK e o proprio organization_id (um trunk por org).
         if not exists (select 1 from public.voip_trunk_settings where organization_id = v_org) then
           insert into public.voip_trunk_settings
             (organization_id, host, username, password_encrypted, password_iv, password_tag, password_last4, endpoint_name)
@@ -449,12 +446,6 @@ beforeAll(() => {
         if not exists (select 1 from public.phone_numbers where organization_id = v_org) then
           insert into public.phone_numbers (organization_id, number, trunk_endpoint)
             values (v_org, 'rls-' || v_org::text, 'trunk-endpoint');
-        end if;
-
-        if not exists (select 1 from public.ai_provider_credentials where organization_id = v_org) then
-          insert into public.ai_provider_credentials
-            (organization_id, provider, label, api_key_encrypted, api_key_iv, api_key_tag, api_key_last4)
-            values (v_org, 'anthropic', 'rls-invariant', '\\x00'::bytea, '\\x00'::bytea, '\\x00'::bytea, '0000');
         end if;
 
         -- ─── o módulo financeiro (migrations 0350-0357) ──────────────────
@@ -847,13 +838,6 @@ export const TABLES = [
   // aceitou o risco do segundo aparelho vinculado: vazar entre organizacoes
   // diria a uma empresa quem, na outra, ligou a feature e quando.
   "org_voice_calls",
-  // migration 0207 — as credenciais de IA da organização. A 0150 apagou a policy
-  // de leitura por organização sem que nada acusasse, e a 0207 a restaurou; esta
-  // linha é o que passa a acusar se ela sumir de novo (issue #545). A leitura é
-  // org-scoped sem gate de papel, então o `agent` semeado serve de controle
-  // positivo. O SELECT de `authenticated` é por COLUNA, sem as colunas cifradas:
-  // a contagem abaixo usa só `organization_id` e mede o que um membro enxerga.
-  "ai_provider_credentials",
   // migration 0281 — a conversa interna da equipe com a IA sobre um caso. `body`
   // é texto livre que descreve uma pessoa identificável do OUTRO tenant, e a
   // leitura é o único comando que a tabela concede a `authenticated` (a escrita

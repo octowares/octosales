@@ -123,7 +123,6 @@ function abrirEditor(opcoes: {
       <AgentForm
         mode="edit"
         agent={AGENTE_ROW as never}
-        credentials={[] as never}
         provedoresDaInstalacao={["anthropic"]}
         channelSessions={[opcoes.canal ?? canal({ mode: "pre_go_live", testNumbersCount: 0 })] as never}
         draft={RASCUNHO as never}

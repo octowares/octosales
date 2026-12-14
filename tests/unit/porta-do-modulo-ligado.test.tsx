@@ -366,12 +366,12 @@ describe("a spec de e2e cita o caminho que a fonte produz", () => {
  * o caminho passa a ser DERIVADO do catálogo, e o texto livre fica proibido de conter `›`.
  */
 describe("nenhum caminho de menu é escrito à mão", () => {
-  it("⭐ o painel do login por assinatura declara o caminho DERIVADO, com o passo do hub", () => {
-    const onde = caminhoDaPorta("/app/ai/credentials");
+  it("⭐ uma tela só-no-hub do catálogo declara o caminho DERIVADO, com o passo do hub", () => {
+    const onde = caminhoDaPorta("/app/ai/knowledge/sources");
     expect(onde).not.toBeNull();
     expect(onde!.grupo).toBe("Agente de IA");
     expect(onde!.hub).toBe("Ver tudo em IA");
-    expect(onde!.label).toBe("Credenciais");
+    expect(onde!.label).toBe("Conhecimento");
   });
 
   it("⭐ nenhum texto de `foraDoMenu` contém `›` — caminho ali seria escrito à mão", () => {

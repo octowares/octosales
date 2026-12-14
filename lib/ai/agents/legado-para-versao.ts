@@ -67,7 +67,6 @@ export function corpoLegadoParaVersao(
     system_prompt: origem.system_prompt?.trim() || "",
     provider: (corte > 0 ? bruto.slice(0, corte) : PROVEDOR_PADRAO) as VersionInput["provider"],
     model: corte > 0 ? bruto.slice(corte + 1) : bruto,
-    credential_id: null,
     channel_session_id: null,
   };
 }

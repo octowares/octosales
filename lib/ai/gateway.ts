@@ -13,7 +13,7 @@
 
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { createOpenAI } from "@ai-sdk/openai";
-import type { LanguageModel } from "ai";
+import { createGateway, type LanguageModel } from "ai";
 
 import { env } from "@/lib/env";
 
@@ -65,10 +65,22 @@ export const DEFAULT_EMBEDDING_MODEL: ModelId = "openai/text-embedding-3-small";
  * Devolve null quando nada está configurado, para o chamador PULAR com motivo
  * claro em vez de estourar com erro de rede lá dentro.
  */
+export function createGatewayLanguageModel(
+  modelId: string,
+  apiKey: string,
+  baseURL?: string | null,
+): LanguageModel {
+  return createGateway({
+    apiKey,
+    ...(baseURL ? { baseURL } : {}),
+  }).languageModel(modelId);
+}
+
 export function resolveLanguageModel(model: ModelId): LanguageModel | null {
   const id = String(model);
 
-  if (gatewayConfig()) return id as LanguageModel;
+  const gw = gatewayConfig();
+  if (gw) return createGatewayLanguageModel(id, gw.apiKey, gw.baseURL);
 
   if (env.OPENROUTER_API_KEY) {
     return createOpenAI({

@@ -285,7 +285,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   enviados = [];
-  await pool.query(`delete from ai_purpose_bindings where organization_id = $1`, [ORG]);
+  await pool.query(`delete from platform_ai_bindings where purpose = 'followup_turn' and plan_id is null`);
 });
 
 describe("o follow-up chama o modelo como `followup_turn`; a resposta, como `agent_turn`", () => {
@@ -307,9 +307,9 @@ describe("o follow-up chama o modelo como `followup_turn`; a resposta, como `age
 
   it("com escolha no painel: o follow-up troca de modelo, e a resposta ao cliente NÃO", async () => {
     await pool.query(
-      `insert into ai_purpose_bindings (organization_id, purpose, provider, model_id, is_enabled)
-       values ($1, 'followup_turn', 'anthropic', $2, true)`,
-      [ORG, MODELO_DO_FOLLOWUP],
+      `insert into platform_ai_bindings (plan_id, purpose, provider, model_id, is_enabled)
+       values (null, 'followup_turn', 'anthropic', $1, true)`,
+      [MODELO_DO_FOLLOWUP],
     );
 
     const retomada = await retomar();
@@ -330,9 +330,9 @@ describe("o follow-up chama o modelo como `followup_turn`; a resposta, como `age
 
   it("escolha DESLIGADA no painel: o follow-up volta ao modelo da versão publicada", async () => {
     await pool.query(
-      `insert into ai_purpose_bindings (organization_id, purpose, provider, model_id, is_enabled)
-       values ($1, 'followup_turn', 'anthropic', $2, false)`,
-      [ORG, MODELO_DO_FOLLOWUP],
+      `insert into platform_ai_bindings (plan_id, purpose, provider, model_id, is_enabled)
+       values (null, 'followup_turn', 'anthropic', $1, false)`,
+      [MODELO_DO_FOLLOWUP],
     );
     const retomada = await retomar();
     expect(retomada.erro).toBeNull();

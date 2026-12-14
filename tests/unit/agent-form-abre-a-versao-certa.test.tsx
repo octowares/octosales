@@ -100,7 +100,6 @@ function textoDoPrompt(props: {
       <AgentForm
         mode="edit"
         agent={AGENTE as never}
-        credentials={CREDENCIAIS as never}
         channelSessions={SESSOES as never}
         draft={props.draft as never}
         published={props.published as never}

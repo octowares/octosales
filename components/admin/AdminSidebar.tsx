@@ -8,7 +8,7 @@ import { marcaEhADoProduto } from "@/lib/branding";
 import { useMarcaDaInstalacao } from "@/lib/branding/contexto";
 import { useT } from "@/hooks/i18n/useT";
 import type { ModuloOpcional } from "@/lib/instalacao/modulos";
-import { destinosDoAdmin } from "@/lib/admin/navegacao";
+import { ADMIN_GROUPS, destinosDoAdmin } from "@/lib/admin/navegacao";
 
 /**
  * Menu do administrador da instalação.
@@ -65,26 +65,37 @@ export function AdminSidebar({ userEmail, variant = "desktop", modulosLigados = 
           <span className="text-sm font-semibold tracking-tight">{t("Admin Plataforma")}</span>
         </div>
       </div>
-      <nav className="flex-1 space-y-1 overflow-y-auto p-2" aria-label={t("Navegação plataforma")}>
-        {destinos.map((item) => {
-          const isActive =
-            pathname === item.href || pathname.startsWith(item.href + "/");
-          const Icon = item.icon;
+      <nav className="flex-1 space-y-4 overflow-y-auto p-2" aria-label={t("Navegação plataforma")}>
+        {ADMIN_GROUPS.map((grupo) => {
+          const itens = destinos.filter((d) => d.group === grupo.id);
+          if (itens.length === 0) return null;
           return (
-            <Link
-              key={item.href}
-              href={item.href}
-              aria-current={isActive ? "page" : undefined}
-              className={cn(
-                "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
-                isActive
-                  ? "bg-accent text-accent-foreground"
-                  : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
-              )}
-            >
-              <Icon size={18} weight={isActive ? "fill" : "regular"} aria-hidden />
-              <span className="truncate">{t(item.label)}</span>
-            </Link>
+            <div key={grupo.id} className="space-y-1">
+              <div className="px-3 pb-0.5 pt-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                {t(grupo.label)}
+              </div>
+              {itens.map((item) => {
+                const isActive =
+                  pathname === item.href || pathname.startsWith(item.href + "/");
+                const Icon = item.icon;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    aria-current={isActive ? "page" : undefined}
+                    className={cn(
+                      "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
+                      isActive
+                        ? "bg-accent text-accent-foreground"
+                        : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+                    )}
+                  >
+                    <Icon size={18} weight={isActive ? "fill" : "regular"} aria-hidden />
+                    <span className="truncate">{t(item.label)}</span>
+                  </Link>
+                );
+              })}
+            </div>
           );
         })}
       </nav>

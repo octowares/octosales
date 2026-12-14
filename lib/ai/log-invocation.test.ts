@@ -63,15 +63,35 @@ vi.mock("@/lib/supabase/admin", () => ({
           },
         };
       }
+      let requestedPurposes: string[] = [];
       const alvo =
-        tabela === "ai_purpose_bindings" ? bindings : tabela === "organizations" ? organizacao : credenciais;
+        tabela === "platform_ai_bindings"
+          ? bindings
+          : tabela === "organizations"
+            ? organizacao
+            : tabela === "cobranca_assinaturas"
+              ? { linha: null }
+              : credenciais;
       const cadeia = {
         select: () => cadeia,
         eq: () => cadeia,
+        in: (_col: string, vals: unknown[]) => {
+          if (_col === "purpose") requestedPurposes = vals.map(String);
+          return cadeia;
+        },
+        is: () => cadeia,
+        or: () => cadeia,
         not: () => cadeia,
         order: () => cadeia,
         limit: () => cadeia,
         maybeSingle: () => Promise.resolve({ data: alvo.linha, error: null }),
+        then: <T>(resolve: (v: { data: unknown[]; error: null }) => T) => {
+          const rows =
+            tabela === "platform_ai_bindings" && bindings.linha
+              ? [{ plan_id: null, purpose: requestedPurposes[0] ?? "sentiment_classify", is_enabled: true, ...bindings.linha }]
+              : [];
+          return Promise.resolve({ data: rows, error: null }).then(resolve);
+        },
       };
       return cadeia;
     },

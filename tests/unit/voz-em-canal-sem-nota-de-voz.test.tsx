@@ -214,7 +214,6 @@ function abrirEditor(opcoes: { vozEnabled: boolean; enviaNotaDeVoz: boolean }) {
       <AgentForm
         mode="edit"
         agent={AGENTE_ROW as never}
-        credentials={[] as never}
         provedoresDaInstalacao={["anthropic"]}
         channelSessions={[canal] as never}
         draft={versao as never}

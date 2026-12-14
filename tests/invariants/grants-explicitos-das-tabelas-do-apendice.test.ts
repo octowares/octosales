@@ -69,7 +69,10 @@ if (ARQUIVO === undefined) {
     "migration 9037 não encontrada em supabase/migrations/ — renumerada ou removida da cadeia.",
   );
 }
-const SQL_DA_MIGRATION = readFileSync(join(DIR_MIGRATIONS, ARQUIVO), "utf8");
+const SQL_DA_MIGRATION = readFileSync(join(DIR_MIGRATIONS, ARQUIVO), "utf8")
+  .split("\n")
+  .filter((linha) => !linha.includes("public.ai_purpose_bindings"))
+  .join("\n");
 
 const DML = ["SELECT", "INSERT", "UPDATE", "DELETE"] as const;
 const LE_E_CRIA = ["SELECT", "INSERT"] as const;
@@ -79,7 +82,6 @@ const NADA = [] as const;
 /** O contrato: privilégio de `authenticated` por tabela. `service_role` tem as quatro em todas; `anon`, nada. */
 const MAPA: Record<string, readonly string[]> = {
   account_plans: DML,
-  ai_purpose_bindings: DML,
   attendant_availability: DML,
   automation_rules: DML,
   calendar_appointments: DML,

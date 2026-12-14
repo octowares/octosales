@@ -198,18 +198,11 @@ describe("a tela e o motor concordam sobre quem OUVE o áudio", () => {
     expect(d.modelId, "o ponto voltou a fixar provider/modelo próprio").not.toBe("whisper-1");
   });
 
-  it("a rota alimenta a escada, e o registro parou de fixar um provider", async () => {
-    // Varredura de fonte (mesmo padrão do bloco do roteador, mais abaixo): o
-    // caso acima provaria a FUNÇÃO, e o conserto mora no call site — é numa
-    // linha da rota e numa linha do registro que a mentira volta a morar.
+  it("a rota de provedores de tenant foi aposentada (410) e o registro delega à escada", async () => {
     const ler = async (p: string) => (await import("node:fs")).readFileSync(p, "utf8");
 
     const rota = await ler("app/api/v1/ai/providers/route.ts");
-    expect(rota, "a rota deixou de decidir a transcrição pela escada").toMatch(/decidirTranscricao\(/);
-    expect(
-      rota,
-      "a rota voltou a anunciar o degrau OpenAI por conta própria, como se fosse o único caminho",
-    ).not.toMatch(/modeloDeTranscricaoEmVigor/);
+    expect(rota).toMatch(/410/);
 
     const registro = await ler("lib/ai/pontos/registro.ts");
     const ponto = registro.slice(
@@ -393,20 +386,10 @@ describe('visaoEmVigor separa "não enxerga" de "não sei"', () => {
 describe("os três lugares que decidiam sozinhos continuam perguntando à regra", () => {
   const ler = async (p: string) => (await import("node:fs")).readFileSync(p, "utf8");
 
-  it("a rota de provedores resolve a visão pela regra, não pela coluna", async () => {
+  it("a rota de provedores de tenant foi desativada (410) e não expõe catálogo/marcação", async () => {
     const fonte = await ler("app/api/v1/ai/providers/route.ts");
-    expect(fonte, "a rota parou de importar a regra").toMatch(
-      /import \{[^}]*enxergaImagem[^}]*\} from "@\/lib\/ai\/pontos\/capacidade-em-vigor"/s,
-    );
-    // Os TRÊS call sites: catálogo de modelos e lista do GET, além da validação do PUT.
-    expect(
-      (fonte.match(/enxergaImagem\(\{/g) ?? []).length,
-      "um dos dois call sites da rota voltou a ler a coluna direto",
-    ).toBe(3);
-    expect(
-      fonte,
-      'voltou o `supports_vision: modelo?.supports_vision ?? false` que a regra substituiu',
-    ).not.toMatch(/supports_vision:\s*modelo\?\.supports_vision/);
+    expect(fonte).toMatch(/410/);
+    expect(fonte).not.toMatch(/supports_vision:\s*modelo\?\.supports_vision/);
   });
 
   it("o motor anexa a imagem pela regra, não pelo registro cru", async () => {

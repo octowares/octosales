@@ -997,7 +997,6 @@ CREATE TABLE IF NOT EXISTS "public"."ai_agent_versions" (
     "system_prompt" "text" NOT NULL,
     "provider" "text" NOT NULL,
     "model" "text" NOT NULL,
-    "credential_id" "uuid",
     "tool_ids" "text"[] DEFAULT '{}'::"text"[] NOT NULL,
     "trigger_config" "jsonb" DEFAULT "jsonb_build_object"('events', "jsonb_build_array"('message'), 'filters', "jsonb_build_object"('ignore_groups', true, 'ignore_self', true, 'keyword_regex', NULL::"unknown", 'business_hours', NULL::"unknown"), 'concurrency', 'one_per_conversation') NOT NULL,
     "channel_session_id" "uuid" NOT NULL,
@@ -1210,57 +1209,6 @@ CREATE TABLE IF NOT EXISTS "public"."ai_pricing" (
 
 
 ALTER TABLE "public"."ai_pricing" OWNER TO "postgres";
-
-
-CREATE TABLE IF NOT EXISTS "public"."ai_provider_credentials" (
-    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
-    "organization_id" "uuid" NOT NULL,
-    "provider" "text" NOT NULL,
-    "label" "text" NOT NULL,
-    "api_key_encrypted" "bytea" NOT NULL,
-    "api_key_iv" "bytea" NOT NULL,
-    "api_key_tag" "bytea" NOT NULL,
-    "api_key_last4" "text" NOT NULL,
-    "validated_at" timestamp with time zone,
-    "validation_error" "text",
-    "models_available" "text"[],
-    "is_active" boolean DEFAULT true NOT NULL,
-    "created_by" "uuid",
-    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
-    "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
-    CONSTRAINT "ai_provider_credentials_provider_check" CHECK (("provider" = ANY (ARRAY['anthropic'::"text", 'openai'::"text", 'google'::"text"])))
-);
-
-
-ALTER TABLE "public"."ai_provider_credentials" OWNER TO "postgres";
-
-
--- (migration 0413) `base_url` entra AQUI, antes da view do dump, e não só no
--- apêndice: o `update.sh`/modo UPDATE reaplica este bloco num banco em que a
--- view já tem `base_url`, e `create or replace view` não remove coluna
--- ("cannot drop columns from view"). Com a coluna no fim das duas definições,
--- a reaplicação é no-op e o clone antigo ganha a coluna no fim (permitido).
-ALTER TABLE "public"."ai_provider_credentials" ADD COLUMN IF NOT EXISTS "base_url" "text";
-
-
-CREATE OR REPLACE VIEW "public"."ai_provider_credentials_safe" WITH ("security_invoker"='true') AS
- SELECT "id",
-    "organization_id",
-    "provider",
-    "label",
-    "api_key_last4",
-    "validated_at",
-    "validation_error",
-    "models_available",
-    "is_active",
-    "created_by",
-    "created_at",
-    "updated_at",
-    "base_url"
-   FROM "public"."ai_provider_credentials";
-
-
-ALTER VIEW "public"."ai_provider_credentials_safe" OWNER TO "postgres";
 
 
 CREATE TABLE IF NOT EXISTS "public"."api_audit_log" (
@@ -2078,26 +2026,6 @@ END IF; END $baseline_guard$;
 
 DO $baseline_guard$ BEGIN
 IF NOT EXISTS (SELECT 1 FROM pg_constraint
-                WHERE conname = 'ai_provider_credentials_pkey' AND conrelid = '"public"."ai_provider_credentials"'::regclass)
-   AND to_regclass('"public"."ai_provider_credentials_pkey"') IS NULL THEN
-ALTER TABLE ONLY "public"."ai_provider_credentials"
-    ADD CONSTRAINT "ai_provider_credentials_pkey" PRIMARY KEY ("id");
-END IF; END $baseline_guard$;
-
-
-
-DO $baseline_guard$ BEGIN
-IF NOT EXISTS (SELECT 1 FROM pg_constraint
-                WHERE conname = 'ai_provider_credentials_unique' AND conrelid = '"public"."ai_provider_credentials"'::regclass)
-   AND to_regclass('"public"."ai_provider_credentials_unique"') IS NULL THEN
-ALTER TABLE ONLY "public"."ai_provider_credentials"
-    ADD CONSTRAINT "ai_provider_credentials_unique" UNIQUE ("organization_id", "provider", "label");
-END IF; END $baseline_guard$;
-
-
-
-DO $baseline_guard$ BEGIN
-IF NOT EXISTS (SELECT 1 FROM pg_constraint
                 WHERE conname = 'api_audit_log_pkey' AND conrelid = '"public"."api_audit_log"'::regclass)
    AND to_regclass('"public"."api_audit_log_pkey"') IS NULL THEN
 ALTER TABLE ONLY "public"."api_audit_log"
@@ -2582,10 +2510,6 @@ CREATE UNIQUE INDEX IF NOT EXISTS "ai_models_one_default_per_provider" ON "publi
 
 
 
-CREATE INDEX IF NOT EXISTS "ai_provider_credentials_org_provider_idx" ON "public"."ai_provider_credentials" USING "btree" ("organization_id", "provider") WHERE "is_active";
-
-
-
 CREATE INDEX IF NOT EXISTS "conversations_bot_silenced_idx" ON "public"."conversations" USING "btree" ("bot_silenced_until") WHERE ("bot_silenced_until" IS NOT NULL);
 
 
@@ -2978,10 +2902,6 @@ CREATE OR REPLACE TRIGGER "trg_ai_knowledge_sources_updated_at" BEFORE UPDATE ON
 
 
 
-CREATE OR REPLACE TRIGGER "trg_ai_provider_credentials_audit" AFTER INSERT OR DELETE OR UPDATE ON "public"."ai_provider_credentials" FOR EACH ROW EXECUTE FUNCTION "public"."fn_audit_log_row"();
-
-
-
 CREATE OR REPLACE TRIGGER "trg_api_tokens_touch" BEFORE UPDATE ON "public"."api_tokens" FOR EACH ROW EXECUTE FUNCTION "public"."fn_touch_updated_at"();
 
 
@@ -3186,16 +3106,6 @@ END IF; END $baseline_guard$;
 
 DO $baseline_guard$ BEGIN
 IF NOT EXISTS (SELECT 1 FROM pg_constraint
-                WHERE conname = 'ai_agent_versions_credential_id_fkey' AND conrelid = '"public"."ai_agent_versions"'::regclass)
-   AND to_regclass('"public"."ai_agent_versions_credential_id_fkey"') IS NULL THEN
-ALTER TABLE ONLY "public"."ai_agent_versions"
-    ADD CONSTRAINT "ai_agent_versions_credential_id_fkey" FOREIGN KEY ("credential_id") REFERENCES "public"."ai_provider_credentials"("id") ON DELETE RESTRICT;
-END IF; END $baseline_guard$;
-
-
-
-DO $baseline_guard$ BEGIN
-IF NOT EXISTS (SELECT 1 FROM pg_constraint
                 WHERE conname = 'ai_agent_versions_organization_id_fkey' AND conrelid = '"public"."ai_agent_versions"'::regclass)
    AND to_regclass('"public"."ai_agent_versions_organization_id_fkey"') IS NULL THEN
 ALTER TABLE ONLY "public"."ai_agent_versions"
@@ -3370,26 +3280,6 @@ IF NOT EXISTS (SELECT 1 FROM pg_constraint
    AND to_regclass('"public"."ai_knowledge_versions_organization_id_fkey"') IS NULL THEN
 ALTER TABLE ONLY "public"."ai_knowledge_versions"
     ADD CONSTRAINT "ai_knowledge_versions_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE CASCADE;
-END IF; END $baseline_guard$;
-
-
-
-DO $baseline_guard$ BEGIN
-IF NOT EXISTS (SELECT 1 FROM pg_constraint
-                WHERE conname = 'ai_provider_credentials_created_by_fkey' AND conrelid = '"public"."ai_provider_credentials"'::regclass)
-   AND to_regclass('"public"."ai_provider_credentials_created_by_fkey"') IS NULL THEN
-ALTER TABLE ONLY "public"."ai_provider_credentials"
-    ADD CONSTRAINT "ai_provider_credentials_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "auth"."users"("id");
-END IF; END $baseline_guard$;
-
-
-
-DO $baseline_guard$ BEGIN
-IF NOT EXISTS (SELECT 1 FROM pg_constraint
-                WHERE conname = 'ai_provider_credentials_organization_id_fkey' AND conrelid = '"public"."ai_provider_credentials"'::regclass)
-   AND to_regclass('"public"."ai_provider_credentials_organization_id_fkey"') IS NULL THEN
-ALTER TABLE ONLY "public"."ai_provider_credentials"
-    ADD CONSTRAINT "ai_provider_credentials_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE CASCADE;
 END IF; END $baseline_guard$;
 
 
@@ -4033,9 +3923,6 @@ END IF; END $baseline_guard$;
 
 
 
-ALTER TABLE "public"."ai_provider_credentials" ENABLE ROW LEVEL SECURITY;
-
-
 ALTER TABLE "public"."api_audit_log" ENABLE ROW LEVEL SECURITY;
 
 
@@ -4269,15 +4156,6 @@ IF NOT EXISTS (SELECT 1 FROM pg_policy
                 WHERE polname = 'tenant_isolation_ai_invocations_read' AND polrelid = '"public"."ai_invocations"'::regclass) THEN
 CREATE POLICY "tenant_isolation_ai_invocations_read" ON "public"."ai_invocations" FOR SELECT USING ((("organization_id" IN ( SELECT "public"."fn_user_org_ids"() AS "fn_user_org_ids")) OR "public"."fn_is_platform_admin"()));
 CREATE POLICY "tenant_isolation_ai_invocations_write" ON "public"."ai_invocations" FOR ALL USING ((("organization_id" IN ( SELECT "public"."fn_user_org_ids"() AS "fn_user_org_ids")) OR "public"."fn_is_platform_admin_full"())) WITH CHECK ((("organization_id" IN ( SELECT "public"."fn_user_org_ids"() AS "fn_user_org_ids")) OR "public"."fn_is_platform_admin_full"()));
-END IF; END $baseline_guard$;
-
-
-
-DO $baseline_guard$ BEGIN
-IF NOT EXISTS (SELECT 1 FROM pg_policy
-                WHERE polname = 'tenant_isolation_ai_provider_credentials_select' AND polrelid = '"public"."ai_provider_credentials"'::regclass) THEN
-CREATE POLICY "tenant_isolation_ai_provider_credentials_select" ON "public"."ai_provider_credentials" FOR SELECT USING (("organization_id" IN ( SELECT "fn_user_org_ids"."fn_user_org_ids"
-   FROM "public"."fn_user_org_ids"() "fn_user_org_ids"("fn_user_org_ids"))));
 END IF; END $baseline_guard$;
 
 
@@ -4574,16 +4452,6 @@ GRANT ALL ON TABLE "public"."ai_models" TO "service_role";
 GRANT ALL ON TABLE "public"."ai_pricing" TO "anon";
 GRANT ALL ON TABLE "public"."ai_pricing" TO "authenticated";
 GRANT ALL ON TABLE "public"."ai_pricing" TO "service_role";
-
-
-
-GRANT ALL ON TABLE "public"."ai_provider_credentials" TO "authenticated";
-GRANT ALL ON TABLE "public"."ai_provider_credentials" TO "service_role";
-
-
-
-GRANT ALL ON TABLE "public"."ai_provider_credentials_safe" TO "authenticated";
-GRANT ALL ON TABLE "public"."ai_provider_credentials_safe" TO "service_role";
 
 
 
@@ -11451,102 +11319,15 @@ comment on function public.fn_liberar_leads_do_agente() is
   'não podia ser removido.';
 
 
--- ---- ai_purpose_bindings: qual modelo cada ponto usa (migration 0126) ----
--- Onde a escolha de modelo de cada ponto do sistema que usa IA passa a morar.
--- Uma linha por (organização, ponto); ausência de linha = comportamento
--- anterior preservado, então re-aplicar num clone não muda o funcionamento de
--- nada. `provider` sem CHECK de propósito: é vocabulário aberto (os três CHECKs
--- de provider que já existem são o que trava a entrada da OpenRouter, e um
--- quarto repetiria o erro). `base_url` nasce para endpoint compatível com a API
--- da OpenAI — OpenRouter hoje, modelo local depois.
-create table if not exists public.ai_purpose_bindings (
-  id uuid primary key default gen_random_uuid(),
-  organization_id uuid not null references public.organizations(id) on delete cascade,
-  purpose text not null,
-  provider text not null,
-  credential_id uuid references public.ai_provider_credentials(id) on delete cascade,
-  model_id text not null,
-  base_url text,
-  is_enabled boolean not null default true,
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
-);
-
--- Deduplicar ANTES da constraint: um clone que tenha rodado uma versão
--- intermediária desta frente pode ter duas linhas para o mesmo ponto, e aí o
--- update.sh (que roda SEM ON_ERROR_STOP) morreria aqui em silêncio. Fica a
--- mais recente, que é a última escolha do operador.
-delete from public.ai_purpose_bindings a
- using public.ai_purpose_bindings b
- where a.organization_id = b.organization_id
-   and a.purpose = b.purpose
-   and (a.updated_at, a.id) < (b.updated_at, b.id);
-
-do $$
-begin
-  if not exists (
-    select 1 from pg_constraint
-     where conname = 'ai_purpose_bindings_org_purpose_unique'
-       and conrelid = 'public.ai_purpose_bindings'::regclass
-  ) then
-    alter table public.ai_purpose_bindings
-      add constraint ai_purpose_bindings_org_purpose_unique unique (organization_id, purpose);
-  end if;
-end $$;
-
-create index if not exists ai_purpose_bindings_org_idx
-  on public.ai_purpose_bindings (organization_id);
-create index if not exists ai_purpose_bindings_lookup_idx
-  on public.ai_purpose_bindings (organization_id, purpose) where is_enabled;
-create index if not exists ai_purpose_bindings_credential_idx
-  on public.ai_purpose_bindings (credential_id) where credential_id is not null;
-
--- (migration 0141) A FK da credencial nasceu `on delete cascade`, e isso fazia
--- rotacionar uma chave — apagar a antiga, cadastrar a nova — APAGAR a linha
--- inteira do binding, levando junto provider, model_id e base_url. A tela
--- passava a dizer "Usando o padrão da organização", frase verdadeira sobre um
--- estado que ninguém escolheu. `set null` desvincula sem apagar: NULL já
--- significa "use a chave da instalação", que é como todo binding nasce.
--- Reescrita incondicional (drop + add) para o clone que já tem o CASCADE.
-alter table public.ai_purpose_bindings
-  drop constraint if exists ai_purpose_bindings_credential_id_fkey;
-alter table public.ai_purpose_bindings
-  add constraint ai_purpose_bindings_credential_id_fkey
-  foreign key (credential_id) references public.ai_provider_credentials(id)
-  on delete set null;
-
-alter table public.ai_purpose_bindings enable row level security;
-
-drop policy if exists tenant_isolation_ai_purpose_bindings_all on public.ai_purpose_bindings;
-drop trigger if exists ai_purpose_bindings_updated_at on public.ai_purpose_bindings;
-create trigger ai_purpose_bindings_updated_at
-  before update on public.ai_purpose_bindings
-  for each row execute function public.fn_set_updated_at();
-
-comment on table public.ai_purpose_bindings is
-  'Migration 0126: qual provedor/credencial/modelo cada ponto do sistema que usa IA deve usar, por organização. O catálogo dos pontos vive em lib/ai/pontos/registro.ts e o par é vigiado por tests/unit/pontos-de-ia-completude.test.ts.';
-
-
-
 -- ---- provider vira vocabulário aberto + catálogo sincronizável (migration 0127) ----
--- Os três CHECKs de provider travavam anthropic|openai|google, o que torna
--- impossível cadastrar uma chave da OpenRouter (ou de qualquer provedor novo, ou
--- de um modelo local) — o INSERT viola constraint antes de qualquer código rodar.
--- Vocabulário ABERTO por doutrina: quem recusa provider desconhecido é o registry,
--- com erro tipado, não uma constraint que faria o update.sh do clone quebrar.
-alter table public.ai_agent_versions       drop constraint if exists ai_agent_versions_provider_check;
-alter table public.ai_models               drop constraint if exists ai_models_provider_check;
-alter table public.ai_provider_credentials drop constraint if exists ai_provider_credentials_provider_check;
+-- Vocabulário ABERTO por doutrina: quem recusa provider desconhecido é o registry.
+alter table public.ai_agent_versions drop constraint if exists ai_agent_versions_provider_check;
+alter table public.ai_models         drop constraint if exists ai_models_provider_check;
 
--- Aberto não é livre: string vazia seria linha que nenhum registry resolve e
--- nenhuma tela exibe.
 do $$
 begin
   if not exists (select 1 from pg_constraint where conname = 'ai_models_provider_nao_vazio') then
     alter table public.ai_models add constraint ai_models_provider_nao_vazio check (length(btrim(provider)) > 0);
-  end if;
-  if not exists (select 1 from pg_constraint where conname = 'ai_provider_credentials_provider_nao_vazio') then
-    alter table public.ai_provider_credentials add constraint ai_provider_credentials_provider_nao_vazio check (length(btrim(provider)) > 0);
   end if;
   if not exists (select 1 from pg_constraint where conname = 'ai_agent_versions_provider_nao_vazio') then
     alter table public.ai_agent_versions add constraint ai_agent_versions_provider_nao_vazio check (length(btrim(provider)) > 0);
@@ -12830,70 +12611,6 @@ drop policy if exists tenant_isolation_ai_router_members_all on public.ai_router
 
 drop policy if exists tenant_isolation_ai_router_members_select on public.ai_router_members;
 create policy tenant_isolation_ai_router_members_select on public.ai_router_members
-  for select using (organization_id in (select public.fn_user_org_ids()));
-
-drop policy if exists tenant_isolation_ai_purpose_bindings_all on public.ai_purpose_bindings;
-
-drop policy if exists tenant_isolation_ai_purpose_bindings_select on public.ai_purpose_bindings;
-create policy tenant_isolation_ai_purpose_bindings_select on public.ai_purpose_bindings
-  for select using (organization_id in (select public.fn_user_org_ids()));
-
--- ---- credenciais de provedor de IA: remover a superfície, não negociá-la ----
---
--- Aqui a policy não é o remédio suficiente. NENHUM caminho de browser precisa
--- desta tabela: o servidor lê as colunas cifradas com `service_role`
--- (lib/ai/credentials.ts, lib/ai/gateway-binding.ts) e a TELA já consome a view
--- `ai_provider_credentials_safe`, que existe justamente para não expor
--- `api_key_encrypted`/`iv`/`tag`. Então o SELECT de `authenticated` sai inteiro
--- em vez de continuar ali sob a promessa de que o ciphertext basta.
---
--- (O ciphertext DE FATO protege a chave — é AES com iv+tag, e um viewer leria
--- bytes inúteis. O que ele não protege é o resto: `provider`, `label`,
--- `api_key_last4`, `validation_error`. E, sobretudo, a linha continuava
--- DELETÁVEL, que é o dano real.)
-drop policy if exists tenant_isolation_ai_provider_credentials_select on public.ai_provider_credentials;
-drop policy if exists tenant_isolation_ai_provider_credentials_modify on public.ai_provider_credentials;
-
--- O SELECT sai por COLUNA, não pela tabela inteira, e a razão é a view:
--- `ai_provider_credentials_safe` é `security_invoker=true` — de propósito, para
--- que a RLS da tabela base valha para o usuário que a consulta. Revogar o SELECT
--- da tabela inteira quebraria a view (o invoker não tem privilégio para ler a
--- base) e, com ela, a tela de provedores. Torná-la `security_invoker=false` para
--- contornar isso seria trocar um furo pequeno por um grande: a RLS pararia de se
--- aplicar e a view passaria a devolver linha de qualquer organização.
---
--- Com grant por coluna, as três colunas do segredo ficam inalcançáveis pelo
--- PostgREST e a view — que só lê as outras doze — continua funcionando. Medido
--- por controle positivo em tests/invariants/rbac-config-ia-canais.test.ts: a
--- primeira versão desta migration revogava a tabela toda, e foi esse controle
--- que reprovou.
-revoke select on public.ai_provider_credentials from authenticated, anon;
-grant select (
-  id, organization_id, provider, label, api_key_last4, validated_at,
-  validation_error, models_available, is_active, created_by, created_at, updated_at
-) on public.ai_provider_credentials to authenticated;
-grant select on public.ai_provider_credentials_safe to authenticated;
-
--- O PostgREST guarda o schema em cache; sem isto as policies novas só valem no
--- próximo reload dele.
-notify pgrst, 'reload schema';
-
-
--- ---- credenciais de IA voltam a ser LIDAS por quem não é admin (migration 0207) ----
--- A 0150 (bloco acima) deixou `..._write` como ÚNICA policy da tabela. `FOR ALL`
--- cobre o SELECT, então a leitura passou a exigir admin — e a view
--- `ai_provider_credentials_safe` é `security_invoker=true`, então um `manager`
--- passava na autorização da aplicação e era filtrado para ZERO LINHAS na base.
--- A tela respondia 200 com `[]`, e a pessoa concluía que não havia credencial.
---
--- O par que o cabeçalho da 0150 promete: escrita de admin, leitura por tenancy.
--- O segredo segue protegido pelo GRANT POR COLUNA logo acima — é ele, e não a
--- RLS, que esconde `api_key_encrypted/iv/tag`. (issue #292)
---
--- Este bloco vem DEPOIS do da 0150 de propósito: lá em cima há um
--- `drop policy if exists ..._select`, e inverter a ordem apagaria este conserto.
-drop policy if exists tenant_isolation_ai_provider_credentials_select on public.ai_provider_credentials;
-create policy tenant_isolation_ai_provider_credentials_select on public.ai_provider_credentials
   for select using (organization_id in (select public.fn_user_org_ids()));
 
 notify pgrst, 'reload schema';
@@ -39057,62 +38774,6 @@ comment on column public.ai_knowledge_sources.content_hash is
 -- marcador de que a mudança existe e onde ela foi parar.
 
 -- ---- provedor personalizado: endereço da credencial (migration 0413, #1642) ----
---
--- `base_url` na linha da credencial: o endereço do endpoint compatível com a
--- OpenAI que vai receber a chave, escolha do operador na tela de Credenciais.
--- Aditiva e idempotente; nenhum provedor nativo muda (`null` em toda linha
--- existente, e o runtime só lê a coluna quando o provider é `custom`).
--- Racional inteiro na migration 0413.
-alter table public.ai_provider_credentials
-  add column if not exists base_url text;
-
--- Forma do dado no banco, igual à da aplicação (zod da rota): http(s) sem
--- espaço. O CHECK é o que sobra para quem escrever direto no SQL ou pelo
--- PostgREST — e `null` continua sendo a resposta de todo provedor nativo.
-alter table public.ai_provider_credentials
-  drop constraint if exists ai_provider_credentials_base_url_check;
-alter table public.ai_provider_credentials
-  add constraint ai_provider_credentials_base_url_check
-  check (base_url is null or base_url ~* '^https?://[^[:space:]]+$');
-
--- A view é a ÚNICA superfície de leitura da tela: expor `base_url` aqui é o
--- que faz a tela mostrar o endereço cadastrado sem abrir a tabela. Coluna nova
--- no FIM da lista — `create or replace view` não renomea nem reordena coluna
--- existente.
-create or replace view public.ai_provider_credentials_safe
-with (security_invoker = true) as
- select id,
-    organization_id,
-    provider,
-    label,
-    api_key_last4,
-    validated_at,
-    validation_error,
-    models_available,
-    is_active,
-    created_by,
-    created_at,
-    updated_at,
-    base_url
-   from public.ai_provider_credentials;
-
--- O SELECT é POR COLUNA desde a 0150: as três colunas do segredo ficam fora
--- de propósito, e `revoke` de tabela inteira é quem as mantém fora. A lista tem
--- de acompanhar a tabela — sem `base_url` aqui, a view nova responderia
--- "permission denied for table ai_provider_credentials" para todo manager, e a
--- tela de Credenciais viraria `[]`. `base_url` não é segredo: é um endpoint.
-revoke select on public.ai_provider_credentials from authenticated, anon;
-grant select (
-  id, organization_id, provider, label, api_key_last4, validated_at,
-  validation_error, models_available, is_active, created_by, created_at, updated_at,
-  base_url
-) on public.ai_provider_credentials to authenticated;
-grant select on public.ai_provider_credentials_safe to authenticated;
-
--- O PostgREST guarda o schema em cache; sem isto a coluna nova só aparece no
--- próximo reload.
-notify pgrst, 'reload schema';
-
 -- ---- redact unificado: o portão do botão chama a cascata canônica (migration 0414, issue #1504) ----
 --
 -- Os DOIS caminhos de anonimizar passam a redigir na MESMA função,
@@ -68424,79 +68085,6 @@ $$;
 
 revoke execute on function public.fn_seed_org_llm_defaults() from public, anon, authenticated;
 
--- As funções do molde vão para a empresa nova, e o efeito fica na auditoria
--- DELA — é onde Painel › Empresas › [empresa] o lê.
-create or replace function public.fn_molde_de_ia_na_org_nova()
-returns trigger
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-  v_molde          uuid;
-  v_copiadas       integer := 0;
-  v_deixadas       integer := 0;
-  v_llm            jsonb;
-  v_padrao_copiado boolean;
-begin
-  select ps.molde_de_ia_org_id into v_molde
-    from public.platform_settings ps
-   where ps.id = 1;
-  if v_molde is null then
-    return null;
-  end if;
-
-  with copiadas as (
-    insert into public.ai_purpose_bindings
-      (organization_id, purpose, provider, credential_id, model_id, base_url, is_enabled)
-    select new.id, b.purpose, b.provider, null::uuid, b.model_id, null::text, b.is_enabled
-      from public.ai_purpose_bindings b
-     where b.organization_id = v_molde
-       and nullif(btrim(b.base_url), '') is null
-       and b.provider in ('anthropic', 'openai', 'openrouter')
-    on conflict (organization_id, purpose) do nothing
-    returning 1
-  )
-  select count(*) into v_copiadas from copiadas;
-
-  select count(*) into v_deixadas
-    from public.ai_purpose_bindings b
-   where b.organization_id = v_molde
-     and not (nullif(btrim(b.base_url), '') is null
-              and b.provider in ('anthropic', 'openai', 'openrouter'));
-
-  -- O padrão foi decidido pelo BEFORE (`fn_seed_org_llm_defaults`); aqui só se
-  -- confere se ele é o do molde, para a auditoria dizer a verdade.
-  v_llm := public.fn_llm_do_molde_de_ia();
-  v_padrao_copiado := v_llm is not null
-    and ((new.settings->'llm')->>'provider') is not distinct from (v_llm->>'provider')
-    and ((new.settings->'llm')->>'default_model') is not distinct from (v_llm->>'default_model');
-
-  if v_copiadas = 0 and not v_padrao_copiado then
-    return null;
-  end if;
-
-  insert into public.api_audit_log
-    (organization_id, action, resource_type, resource_id, bypassed_rls, metadata)
-  values (
-    new.id, 'ai.molde_de_ia_aplicado', 'organization', new.id, true,
-    jsonb_build_object(
-      'molde_org_id', v_molde,
-      'funcoes_copiadas', v_copiadas,
-      'funcoes_deixadas', v_deixadas,
-      'padrao_copiado', v_padrao_copiado,
-      'padrao', case when v_padrao_copiado then v_llm end));
-  return null;
-end;
-$$;
-
-revoke execute on function public.fn_molde_de_ia_na_org_nova() from public, anon, authenticated;
-
-drop trigger if exists trg_molde_de_ia_na_org_nova on public.organizations;
-create trigger trg_molde_de_ia_na_org_nova
-  after insert on public.organizations
-  for each row execute function public.fn_molde_de_ia_na_org_nova();
-
 -- ---- a ligação do canal com o provedor é do servidor (migration 9093) ----
 -- Espelho do gatilho da 9093. Fica ACIMA da VARREDURA anon porque cria função;
 -- as colunas que ele olha nascem no bloco da 9093, mais abaixo. Antes delas
@@ -90622,6 +90210,422 @@ $fn$;
 
 revoke execute on function public.fn_channel_sessions_ligacao_ao_provedor_e_do_servidor() from public, anon, authenticated;
 
+-- ---- IA global da plataforma (BYOK exclusivo do operador, migration 9714) ----
+create table if not exists public.platform_ai_credentials (
+  id                uuid        primary key default gen_random_uuid(),
+  provider          text        not null,
+  label             text        not null,
+  api_key_encrypted bytea       not null,
+  api_key_iv        bytea       not null,
+  api_key_tag       bytea       not null,
+  api_key_last4     text        not null,
+  base_url          text,
+  validated_at      timestamptz,
+  validation_error  text,
+  models_available  text[]      not null default '{}',
+  is_active         boolean     not null default true,
+  created_by        uuid        references auth.users(id) on delete set null,
+  updated_by        uuid        references auth.users(id) on delete set null,
+  created_at        timestamptz not null default now(),
+  updated_at        timestamptz not null default now(),
+  constraint platform_ai_credentials_provider_nao_vazio check (length(btrim(provider)) > 0),
+  constraint platform_ai_credentials_label_nao_vazio check (length(btrim(label)) > 0),
+  constraint platform_ai_credentials_base_url_http check (base_url is null or base_url ~* '^https?://'),
+  constraint platform_ai_credentials_provider_label_unique unique (provider, label)
+);
+
+comment on table public.platform_ai_credentials is
+  'Credenciais de provedores de IA da PLATAFORMA (BYOK exclusivo do operador, cifradas com AES-256-GCM). Nenhuma organização vê ou escreve aqui; RLS sem policy, acesso apenas via service_role.';
+
+create index if not exists platform_ai_credentials_active_provider_idx
+  on public.platform_ai_credentials (provider, created_at desc)
+  where is_active and validated_at is not null;
+
+drop trigger if exists trg_platform_ai_credentials_touch on public.platform_ai_credentials;
+create trigger trg_platform_ai_credentials_touch
+  before update on public.platform_ai_credentials
+  for each row execute function public.fn_touch_updated_at();
+
+alter table public.platform_ai_credentials enable row level security;
+revoke all on table public.platform_ai_credentials from public, anon, authenticated;
+grant select, insert, update, delete on table public.platform_ai_credentials to service_role;
+
+create or replace view public.platform_ai_credentials_safe
+  with (security_invoker = true) as
+select
+  id,
+  provider,
+  label,
+  api_key_last4,
+  base_url,
+  validated_at,
+  validation_error,
+  models_available,
+  is_active,
+  created_by,
+  updated_by,
+  created_at,
+  updated_at
+from public.platform_ai_credentials;
+
+revoke all on public.platform_ai_credentials_safe from public, anon, authenticated;
+grant select on public.platform_ai_credentials_safe to service_role;
+
+create table if not exists public.platform_ai_bindings (
+  id            uuid        primary key default gen_random_uuid(),
+  plan_id       uuid        references public.cobranca_planos(id) on delete cascade,
+  purpose       text        not null,
+  provider      text        not null,
+  credential_id uuid        references public.platform_ai_credentials(id) on delete set null,
+  model_id      text        not null,
+  base_url      text,
+  is_enabled    boolean     not null default true,
+  updated_by    uuid        references auth.users(id) on delete set null,
+  created_at    timestamptz not null default now(),
+  updated_at    timestamptz not null default now(),
+  constraint platform_ai_bindings_purpose_nao_vazio check (length(btrim(purpose)) > 0),
+  constraint platform_ai_bindings_provider_nao_vazio check (length(btrim(provider)) > 0),
+  constraint platform_ai_bindings_model_nao_vazio check (length(btrim(model_id)) > 0),
+  constraint platform_ai_bindings_base_url_http check (base_url is null or base_url ~* '^https?://')
+);
+
+comment on table public.platform_ai_bindings is
+  'Roteamento global (plan_id null) ou por plano (plan_id = cobranca_planos.id) de provedor/modelo/credencial por propósito de IA (__default__ ou id em PONTOS_DE_IA). Acesso apenas via service_role.';
+
+create unique index if not exists platform_ai_bindings_global_purpose_uidx
+  on public.platform_ai_bindings (purpose)
+  where plan_id is null;
+
+create unique index if not exists platform_ai_bindings_plan_purpose_uidx
+  on public.platform_ai_bindings (plan_id, purpose)
+  where plan_id is not null;
+
+create index if not exists platform_ai_bindings_lookup_idx
+  on public.platform_ai_bindings (plan_id, purpose)
+  where is_enabled;
+
+drop trigger if exists trg_platform_ai_bindings_touch on public.platform_ai_bindings;
+create trigger trg_platform_ai_bindings_touch
+  before update on public.platform_ai_bindings
+  for each row execute function public.fn_touch_updated_at();
+
+alter table public.platform_ai_bindings enable row level security;
+revoke all on table public.platform_ai_bindings from public, anon, authenticated;
+grant select, insert, update, delete on table public.platform_ai_bindings to service_role;
+
+create table if not exists public.platform_ai_defaults (
+  id                             smallint     primary key default 1,
+  guardrail_promessa_semantica   boolean,
+  guardrail_jailbreak            boolean,
+  guardrail_afirmacao_clinica    boolean,
+  guardrail_restricao_comercial  boolean,
+  default_guardrails             jsonb        not null default '[]'::jsonb,
+  default_agent_system_prompt    text,
+  default_temperature            numeric(3,2),
+  default_max_tokens             integer,
+  default_sentiment_threshold    numeric(3,2),
+  jev_enabled                    boolean      not null default false,
+  jev_origin                     text         not null default 'typesafe',
+  jev_model                      text,
+  embedding_family               text,
+  stt_provider                   text,
+  stt_model                      text,
+  updated_by                     uuid         references auth.users(id) on delete set null,
+  updated_at                     timestamptz  not null default now(),
+  constraint platform_ai_defaults_singleton check (id = 1),
+  constraint platform_ai_defaults_guardrails_array check (jsonb_typeof(default_guardrails) = 'array'),
+  constraint platform_ai_defaults_temperature_range check (default_temperature is null or (default_temperature >= 0 and default_temperature <= 2)),
+  constraint platform_ai_defaults_max_tokens_range check (default_max_tokens is null or (default_max_tokens >= 64 and default_max_tokens <= 4096)),
+  constraint platform_ai_defaults_sentiment_range check (default_sentiment_threshold is null or (default_sentiment_threshold >= 0 and default_sentiment_threshold <= 1)),
+  constraint platform_ai_defaults_jev_origin check (jev_origin in ('typesafe', 'openrouter')),
+  constraint platform_ai_defaults_embedding_family check (embedding_family is null or embedding_family in ('openai', 'google')),
+  constraint platform_ai_defaults_stt_provider check (stt_provider is null or stt_provider in ('auto', 'openai', 'elevenlabs'))
+);
+
+comment on table public.platform_ai_defaults is
+  'Padrões globais ao vivo de guardrails, Jev, embeddings, STT e prompts padrão da plataforma (linha única id=1). Acesso apenas via service_role.';
+
+drop trigger if exists trg_platform_ai_defaults_touch on public.platform_ai_defaults;
+create trigger trg_platform_ai_defaults_touch
+  before update on public.platform_ai_defaults
+  for each row execute function public.fn_touch_updated_at();
+
+alter table public.platform_ai_defaults enable row level security;
+revoke all on table public.platform_ai_defaults from public, anon, authenticated;
+grant select, insert, update, delete on table public.platform_ai_defaults to service_role;
+
+create or replace function public.fn_publish_ai_agent_version(
+  p_org_id uuid,
+  p_agent_id uuid,
+  p_version_id uuid,
+  p_platform_credential_verified boolean,
+  p_expected_provenance text
+)
+returns table (
+  agent_id uuid,
+  version_id uuid,
+  previous_version_id uuid,
+  published_at timestamptz
+)
+language plpgsql
+security definer
+set search_path to 'public'
+as $$
+declare
+  v_agent record;
+  v_version record;
+  v_session record;
+  v_model_count integer;
+  v_previous_version_id uuid;
+  v_published_at timestamptz := now();
+begin
+  select a.id, a.organization_id, a.published_version_id, a.archived_at
+    into v_agent
+  from public.ai_agents a
+  where a.id = p_agent_id
+  for update;
+
+  if not found then
+    raise exception 'agent_not_found' using errcode = 'P0001';
+  end if;
+  if v_agent.organization_id <> p_org_id then
+    raise exception 'agent_not_found' using errcode = 'P0001';
+  end if;
+  if v_agent.archived_at is not null then
+    raise exception 'agent_archived' using errcode = 'P0001';
+  end if;
+
+  select v.id, v.organization_id, v.agent_id, v.status, v.provider, v.model,
+         v.channel_session_id, v.provisioning_origin
+    into v_version
+  from public.ai_agent_versions v
+  where v.id = p_version_id
+  for update;
+
+  if not found then
+    raise exception 'version_not_found' using errcode = 'P0001';
+  end if;
+  if v_version.agent_id <> p_agent_id or v_version.organization_id <> p_org_id then
+    raise exception 'version_not_found' using errcode = 'P0001';
+  end if;
+  if p_expected_provenance is not null and (
+    p_expected_provenance not in ('onboarding', 'legacy_reconciliation') or
+    v_version.provisioning_origin is distinct from p_expected_provenance or
+    (select count(*) from public.ai_agent_versions own_version where own_version.organization_id = p_org_id and own_version.agent_id = p_agent_id) <> 1
+  ) then
+    raise exception 'existing_version_requires_review' using errcode = 'P0001';
+  end if;
+  if v_version.status not in ('draft', 'superseded') then
+    raise exception 'version_invalid_state' using errcode = 'P0001';
+  end if;
+
+  if p_platform_credential_verified is not true then
+    raise exception 'credential_missing' using errcode = 'P0001';
+  end if;
+
+  if v_version.channel_session_id is null then
+    select s.id, s.organization_id, s.status
+      into v_session
+    from public.ai_router_members rm
+    join public.ai_routers r
+      on r.id = rm.router_id and r.organization_id = p_org_id
+    join public.channel_sessions s
+      on s.id = r.channel_session_id and s.organization_id = p_org_id
+    where rm.agent_id = p_agent_id and rm.organization_id = p_org_id
+    order by (s.status = 'WORKING') desc, r.created_at asc, r.id asc
+    limit 1;
+  else
+    select s.id, s.organization_id, s.status
+      into v_session
+    from public.channel_sessions s
+    where s.id = v_version.channel_session_id;
+  end if;
+
+  if not found or v_session.organization_id <> p_org_id then
+    raise exception 'channel_session_not_found' using errcode = 'P0001';
+  end if;
+  if v_session.status <> 'WORKING' then
+    raise exception 'channel_session_offline' using errcode = 'P0001';
+  end if;
+
+  select count(*)
+    into v_model_count
+  from public.ai_models m
+  where m.provider = v_version.provider
+    and m.model_id = v_version.model
+    and m.deprecated_at is null;
+
+  if v_model_count = 0 then
+    select count(*)
+      into v_model_count
+    from public.platform_ai_bindings b
+    where b.provider = v_version.provider
+      and b.model_id = v_version.model
+      and b.is_enabled;
+  end if;
+
+  if v_model_count = 0 then
+    select count(*)
+      into v_model_count
+    from public.platform_ai_credentials pc
+    where pc.provider = v_version.provider
+      and pc.is_active
+      and pc.validated_at is not null
+      and v_version.model = any(coalesce(pc.models_available, '{}'::text[]));
+  end if;
+
+  if v_model_count = 0 and v_version.provider <> 'vercel_ai_gateway' then
+    raise exception 'model_not_found' using errcode = 'P0001';
+  end if;
+
+  v_previous_version_id := v_agent.published_version_id;
+
+  if v_previous_version_id is not null and v_previous_version_id <> p_version_id then
+    update public.ai_agent_versions
+       set status = 'superseded', superseded_at = v_published_at
+     where id = v_previous_version_id;
+  end if;
+
+  update public.ai_agent_versions
+     set status = 'published',
+         published_at = v_published_at,
+         superseded_at = null
+   where id = p_version_id;
+
+  update public.ai_agents
+     set published_version_id = p_version_id,
+         updated_at = v_published_at
+   where id = p_agent_id;
+
+  return query
+    select p_agent_id, p_version_id, v_previous_version_id, v_published_at;
+end;
+$$;
+
+revoke execute on function public.fn_publish_ai_agent_version(uuid, uuid, uuid, boolean, text) from public, anon, authenticated;
+grant execute on function public.fn_publish_ai_agent_version(uuid, uuid, uuid, boolean, text) to service_role;
+
+drop trigger if exists trg_molde_de_ia_na_org_nova on public.organizations;
+drop function if exists public.fn_molde_de_ia_na_org_nova();
+
+create or replace function public.fn_llm_do_molde_de_ia()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_llm jsonb;
+begin
+  select jsonb_build_object(
+           'provider', b.provider,
+           'default_model', b.model_id)
+    into v_llm
+    from public.platform_ai_bindings b
+   where b.plan_id is null
+     and b.purpose in ('__default__', 'agent_turn')
+     and b.is_enabled
+   order by case when b.purpose = '__default__' then 0 else 1 end
+   limit 1;
+  return v_llm;
+end;
+$$;
+
+revoke execute on function public.fn_llm_do_molde_de_ia() from public, anon, authenticated;
+
+create or replace function public.fn_seed_org_llm_defaults()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_llm jsonb;
+begin
+  if coalesce(new.settings->'llm'->>'default_model', '') = '' then
+    v_llm := public.fn_llm_do_molde_de_ia();
+    if v_llm is null then
+      v_llm := jsonb_build_object(
+        'provider', 'anthropic',
+        'default_model', coalesce(
+          (select m.model_id from public.ai_models m
+            where m.provider = 'anthropic' and m.is_default_for_provider
+              and m.deprecated_at is null limit 1),
+          'claude-sonnet-4-6'));
+    end if;
+    new.settings := jsonb_set(
+      coalesce(new.settings, '{}'::jsonb),
+      '{llm}',
+      coalesce(new.settings->'llm', '{}'::jsonb) || v_llm,
+      true);
+  end if;
+  return new;
+end;
+$$;
+
+revoke execute on function public.fn_seed_org_llm_defaults() from public, anon, authenticated;
+
+create or replace function public.fn_ai_agent_version_content_immutable() returns trigger
+language plpgsql set search_path = '' as $fn$
+begin
+  if old.status <> 'draft' and (
+       new.system_prompt          is distinct from old.system_prompt
+    or new.provider               is distinct from old.provider
+    or new.model                  is distinct from old.model
+    or new.tool_ids               is distinct from old.tool_ids
+    or new.trigger_config         is distinct from old.trigger_config
+    or new.channel_session_id     is distinct from old.channel_session_id
+    or new.max_steps              is distinct from old.max_steps
+    or new.token_budget           is distinct from old.token_budget
+    or new.cost_budget_cents      is distinct from old.cost_budget_cents
+    or new.history_message_window is distinct from old.history_message_window
+    or new.history_token_window   is distinct from old.history_token_window
+    or new.handoff_keywords       is distinct from old.handoff_keywords
+    or new.handoff_tool_enabled   is distinct from old.handoff_tool_enabled
+    or new.handoff_legal_enabled  is distinct from old.handoff_legal_enabled
+    or new.followup               is distinct from old.followup
+    or new.multimodal_input       is distinct from old.multimodal_input
+    or new.video_frames_enabled   is distinct from old.video_frames_enabled
+    or new.image_vision_enabled   is distinct from old.image_vision_enabled
+    or new.split_messages         is distinct from old.split_messages
+    or new.split_max_chars        is distinct from old.split_max_chars
+    or new.cases_enabled          is distinct from old.cases_enabled
+    or new.operator_enabled       is distinct from old.operator_enabled
+    or new.operator_model         is distinct from old.operator_model
+    or new.operator_tool_ids      is distinct from old.operator_tool_ids
+    or new.pipeline_ids           is distinct from old.pipeline_ids
+    or new.knowledge_source_ids   is distinct from old.knowledge_source_ids
+    or new.skill_names            is distinct from old.skill_names
+    or new.proposal_ai_draft_enabled is distinct from old.proposal_ai_draft_enabled
+    or new.inbound_debounce_ms    is distinct from old.inbound_debounce_ms
+    or new.reply_min_interval_ms  is distinct from old.reply_min_interval_ms
+    or new.voz_enabled            is distinct from old.voz_enabled
+    or new.voz_quando             is distinct from old.voz_quando
+    or new.reserve_provider       is distinct from old.reserve_provider
+    or new.reserve_model          is distinct from old.reserve_model
+    or new.version_number         is distinct from old.version_number
+    or new.agent_id               is distinct from old.agent_id
+    or new.organization_id        is distinct from old.organization_id
+  ) then
+    raise exception 'ai_agent_versions % é imutável (status=%): mudança de conteúdo = versão draft nova; rollback = revert (clona + publica)',
+      old.id, old.status;
+  end if;
+  return new;
+end;
+$fn$;
+
+revoke execute on function public.fn_ai_agent_version_content_immutable() from public, anon, authenticated;
+
+alter table public.ai_agent_versions
+  drop constraint if exists ai_agent_versions_credential_id_fkey;
+alter table public.ai_agent_versions
+  drop column if exists credential_id;
+
+drop view if exists public.ai_provider_credentials_safe;
+drop table if exists public.ai_purpose_bindings cascade;
+drop table if exists public.ai_provider_credentials cascade;
+
 -- ---- VARREDURA anon: função nova nasce exposta em quem ATUALIZA (migration 0116) ----
 --
 -- ⚠️ DE PROPÓSITO, NENHUMA FUNÇÃO É CRIADA DEPOIS DESTE BLOCO. Apêndice que cria
@@ -91874,8 +91878,6 @@ begin
   -- authenticated com as quatro: a RLS tem policy permissiva para cada comando.
   revoke all on table public.account_plans from anon, authenticated, service_role;
   grant select, insert, update, delete on table public.account_plans to authenticated, service_role;
-  revoke all on table public.ai_purpose_bindings from anon, authenticated, service_role;
-  grant select, insert, update, delete on table public.ai_purpose_bindings to authenticated, service_role;
   revoke all on table public.attendant_availability from anon, authenticated, service_role;
   grant select, insert, update, delete on table public.attendant_availability to authenticated, service_role;
   revoke all on table public.automation_rules from anon, authenticated, service_role;
@@ -94662,54 +94664,6 @@ create policy tenant_isolation_ai_kbv_delete on public.ai_knowledge_versions
     or (select public.fn_is_platform_admin_full())
   );
 
-drop policy if exists tenant_isolation_ai_provider_credentials_write on public.ai_provider_credentials;
-create policy tenant_isolation_ai_provider_credentials_write on public.ai_provider_credentials
-  for update using (
-    organization_id in (select public.fn_user_org_ids())
-      and public.fn_role_at_least(organization_id, 'admin')
-  ) with check (
-    organization_id in (select public.fn_user_org_ids())
-      and public.fn_role_at_least(organization_id, 'admin')
-  );
-
-drop policy if exists tenant_isolation_ai_provider_credentials_insert on public.ai_provider_credentials;
-create policy tenant_isolation_ai_provider_credentials_insert on public.ai_provider_credentials
-  for insert with check (
-    organization_id in (select public.fn_user_org_ids())
-      and public.fn_role_at_least(organization_id, 'admin')
-  );
-
-drop policy if exists tenant_isolation_ai_provider_credentials_delete on public.ai_provider_credentials;
-create policy tenant_isolation_ai_provider_credentials_delete on public.ai_provider_credentials
-  for delete using (
-    organization_id in (select public.fn_user_org_ids())
-      and public.fn_role_at_least(organization_id, 'admin')
-  );
-
-drop policy if exists tenant_isolation_ai_purpose_bindings_write on public.ai_purpose_bindings;
-create policy tenant_isolation_ai_purpose_bindings_write on public.ai_purpose_bindings
-  for update using (
-    organization_id in (select public.fn_user_org_ids())
-      and public.fn_role_at_least(organization_id, 'admin')
-  ) with check (
-    organization_id in (select public.fn_user_org_ids())
-      and public.fn_role_at_least(organization_id, 'admin')
-  );
-
-drop policy if exists tenant_isolation_ai_purpose_bindings_insert on public.ai_purpose_bindings;
-create policy tenant_isolation_ai_purpose_bindings_insert on public.ai_purpose_bindings
-  for insert with check (
-    organization_id in (select public.fn_user_org_ids())
-      and public.fn_role_at_least(organization_id, 'admin')
-  );
-
-drop policy if exists tenant_isolation_ai_purpose_bindings_delete on public.ai_purpose_bindings;
-create policy tenant_isolation_ai_purpose_bindings_delete on public.ai_purpose_bindings
-  for delete using (
-    organization_id in (select public.fn_user_org_ids())
-      and public.fn_role_at_least(organization_id, 'admin')
-  );
-
 drop policy if exists tenant_isolation_ai_router_members_write on public.ai_router_members;
 create policy tenant_isolation_ai_router_members_write on public.ai_router_members
   for update using (
@@ -96727,8 +96681,6 @@ create index if not exists idx_before_send_traces_org_created
 -- key — a RLS ainda barra linha, mas o grant é a primeira barreira e ela não
 -- existia. Idempotente; não cria função.
 revoke all on public.storage_redaction_queue from anon;
-revoke all on public.ai_provider_credentials from anon;
-revoke all on public.ai_provider_credentials_safe from anon;
 revoke all on public.ai_agent_versions from anon;
 revoke all on public.ai_agent_runs from anon;
 

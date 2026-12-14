@@ -185,7 +185,8 @@ const schema = z.object({
   WAHA_BYO_ENCRYPTION_KEY: required("WAHA_BYO_ENCRYPTION_KEY"),
   /**
    * AES-256-GCM key (32 bytes em base64) usada pra cifrar API keys em
-   * `ai_provider_credentials`. Em produção é obrigatória; em dev a default vazia
+   * Chave AES-256-GCM em hex (64 chars) para cifrar credenciais em `platform_ai_credentials`.
+   * Em produção é obrigatória; em dev a default vazia
    * é tolerada — `lib/crypto/aes_gcm.ts` lança se a key não bate em runtime.
    */
   AI_CRED_AES_KEY: required("AI_CRED_AES_KEY"),

@@ -14,7 +14,7 @@ import { generateText } from "ai";
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { buildModel, chaveDePlataforma } from "@/lib/ai/runtime/agent";
-import { loadCredential } from "@/lib/ai/credentials";
+import { resolverCredencialAtivaDaPlataforma } from "@/lib/ai/plataforma/credenciais";
 import { slugDeNome } from "@/lib/leads/stage-editing";
 import {
   etapasParaGravar,
@@ -59,7 +59,7 @@ async function cerebroDoFuncionario(
 
   const { data: versao } = await admin
     .from("ai_agent_versions")
-    .select("provider, model, credential_id")
+    .select("provider, model")
     .eq("id", versionId)
     .eq("organization_id", orgId)
     .maybeSingle();
@@ -69,16 +69,9 @@ async function cerebroDoFuncionario(
   const model = String(versao.model ?? "");
   if (!provider || !model) return { erro: "seu funcionário está sem modelo definido" };
 
-  // Mesma ordem do turno de produção e do ensaio: a credencial cadastrada vence,
-  // e na falta dela vale a chave que veio na instalação.
-  const credentialId = versao.credential_id as string | null;
-  if (credentialId) {
-    try {
-      const cred = await loadCredential(credentialId, orgId);
-      return { provider, model, apiKey: cred.apiKey };
-    } catch {
-      return { erro: "não consegui usar a chave cadastrada" };
-    }
+  const credGlobal = await resolverCredencialAtivaDaPlataforma({ admin, provider });
+  if (credGlobal) {
+    return { provider, model, apiKey: credGlobal.apiKey };
   }
 
   const daInstalacao = chaveDePlataforma(provider);

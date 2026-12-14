@@ -14,12 +14,12 @@
  *   * quais chaves de embedding a organização já tem, para escolher em vez de digitar
  *     outra.
  *
- * Nunca devolve material de credencial: só rótulo e os quatro últimos dígitos,
- * que é o que a view `ai_provider_credentials_safe` expõe.
+ * Nunca devolve material de credencial: só rótulo e os quatro últimos dígitos
+ * da credencial global ativa quando aplicável.
  */
 
 import { randomUUID } from "node:crypto";
-import { ok, fail } from "@/lib/api/wrappers";
+import { ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import { montarEstadoDaChave } from "@/lib/ai/embeddings/estado";

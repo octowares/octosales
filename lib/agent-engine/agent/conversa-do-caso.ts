@@ -118,8 +118,7 @@ export async function responderSobreOCaso(
       // NO MESMO OBJETO do `purpose`, e é isso que a varredura de herança
       // exige. `case_chat` está em `PONTOS_QUE_HERDAM_DO_AGENTE` por causa
       // desta linha; tirá-la faz o gate reprovar nos dois sentidos.
-      llmOverride:
-        agent === null ? undefined : { provider: agent.provider, credentialId: agent.credentialId },
+      llmOverride: agent === null ? undefined : { provider: agent.provider },
       // SEM `tools` e SEM `maxSteps` — ver o cabeçalho.
     },
     deps,

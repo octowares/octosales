@@ -196,25 +196,12 @@ describe("lista de provedores × os pontos de ESCRITA", () => {
  * para onde vão o dinheiro e os dados do cliente. Achado dirigindo a tela — o
  * DoD 5 do repo exige audit em toda mutação e nada assertava a linha.
  */
-describe("PUT /api/v1/ai/providers — auditoria", () => {
-  it("o resourceId é o id da linha, não o purpose", async () => {
+describe("PUT /api/v1/admin/ai/models — auditoria", () => {
+  it("audita ai_platform.bindings_updated ao gravar os bindings globais", async () => {
     const { readFileSync } = await import("node:fs");
-    const fonte = readFileSync("app/api/v1/ai/providers/route.ts", "utf8");
-    const bloco = fonte.slice(fonte.indexOf("ai.purpose_binding_updated"));
-
-    expect(
-      bloco,
-      "resourceId voltou a receber o purpose — `resource_id` é uuid e o insert do audit morre com 22P02",
-    ).not.toMatch(/resourceId:\s*corpo\.purpose/);
-    expect(bloco).toMatch(/resourceId:\s*\(gravado as \{ id\?: string \}\)\.id/);
-    // E o purpose continua registrado — no metadata, onde texto é aceito.
-    expect(bloco).toMatch(/purpose:\s*corpo\.purpose/);
-  });
-
-  it("o upsert traz o id de volta (senão o resourceId seria sempre null)", async () => {
-    const { readFileSync } = await import("node:fs");
-    const fonte = readFileSync("app/api/v1/ai/providers/route.ts", "utf8");
-    expect(fonte).toMatch(/\.select\("id, purpose, provider, model_id/);
+    const fonte = readFileSync("app/api/v1/admin/ai/models/route.ts", "utf8");
+    expect(fonte).toMatch(/platform_ai\.bindings_updated/);
+    expect(fonte).toMatch(/requirePlatformAdminEscrita/);
   });
 });
 
@@ -272,21 +259,9 @@ describe("a corrente inteira: lista × execução × tela", () => {
     expect(() => buildModel("provedor-que-nao-existe", "k", "m")).toThrow(/unsupported_provider/);
   });
 
-  it("a tela do agente DERIVA a lista, em vez de repetir os provedores à mão", async () => {
-    // Guarda de construção: enquanto o seletor for montado a partir de
-    // PROVEDORES, "a tela oferece todos" é verdade por construção e o
-    // invariante do topo deste arquivo passa a valer para o que se vê.
+  it("a tela do operador /admin/ai/credentials DERIVA os provedores do catálogo global", async () => {
     const { readFileSync } = await import("node:fs");
-    const fonte = readFileSync("app/app/ai/agents/[id]/_components/AgentForm.tsx", "utf8");
-
-    const literais = [...fonte.matchAll(/<SelectItem\s+value="([^"]+)"/g)]
-      .map((m) => m[1])
-      .filter((v): v is string => typeof v === "string" && ehProvedorSuportado(v));
-
-    expect(
-      literais,
-      "o seletor voltou a listar provedores à mão — o próximo provedor da lista nasce invisível na tela",
-    ).toEqual([]);
-    expect(fonte).toMatch(/from "@\/lib\/ai\/pontos\/provedores"/);
+    const fonte = readFileSync("app/admin/(protected)/ai/credentials/_client.tsx", "utf8");
+    expect(fonte).toMatch(/PLATFORM_CREDENTIAL_PROVIDERS|PLATFORM_PROVIDERS/);
   });
 });

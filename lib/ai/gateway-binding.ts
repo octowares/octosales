@@ -33,12 +33,19 @@ import {
   REQUESTY_ENDPOINT,
 } from "@/lib/agent-engine/edge/llm/providers";
 import { fetchParaDestinoDaOrganizacao } from "@/lib/automation/destinos-internos-autorizados";
-import { decryptKey, byteaToBuffer } from "@/lib/crypto/aes_gcm";
+import { resolverBindingParaOrg } from "@/lib/ai/plataforma/bindings";
+import { resolverCredencialAtivaDaPlataforma } from "@/lib/ai/plataforma/credenciais";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { escolherModeloNoCatalogo } from "./agents/escolher-modelo";
-import { DEFAULT_CLASSIFIER_MODEL, OPENROUTER_BASE_URL, resolveLanguageModel, type ModelId } from "./gateway";
+import {
+  createGatewayLanguageModel,
+  DEFAULT_CLASSIFIER_MODEL,
+  OPENROUTER_BASE_URL,
+  resolveLanguageModel,
+  type ModelId,
+} from "./gateway";
 import { logarResolucaoDeModelo, provedorNaturalDoModelo, validarParProvedorModelo } from "./par-provedor-modelo";
 
 export interface ModeloResolvido {
@@ -371,20 +378,19 @@ async function lerBinding(
   organizationId: string,
 ): Promise<LinhaBinding | null> {
   try {
-    const admin = createAdminClient();
-    // Admin client bypassa RLS, então o filtro por organização é PROGRAMÁTICO e
-    // obrigatório (CLAUDE.md, anti-pattern 10).
-    const { data } = await admin
-      .from("ai_purpose_bindings")
-      .select("provider, credential_id, model_id, base_url")
-      .eq("organization_id", organizationId)
-      .eq("purpose", purpose)
-      .eq("is_enabled", true)
-      .maybeSingle();
-    return (data as LinhaBinding | null) ?? null;
+    const resolved = await resolverBindingParaOrg({
+      admin: createAdminClient(),
+      organizationId,
+      purpose,
+    });
+    if (!resolved) return null;
+    return {
+      provider: resolved.binding.provider,
+      credential_id: resolved.binding.credential_id,
+      model_id: resolved.binding.model_id,
+      base_url: resolved.binding.base_url,
+    };
   } catch (err) {
-    // Tabela ausente (clone sem o baseline aplicado) não pode derrubar o
-    // atendimento — mas também não pode passar em silêncio.
     logger.warn("[gateway-binding] não consegui ler o binding — usando o padrão", {
       organization_id: organizationId,
       purpose,
@@ -409,9 +415,8 @@ async function lerBinding(
  * a chave certa para aquele prefixo.
  */
 function idParaOProvider(provider: string, id: string): string | null {
-  // Os roteadores levam o prefixo inteiro — inclusive o provedor personalizado
-  // (#1642), que serve id de QUALQUER fabricante atrás do próprio endpoint.
   if (
+    provider === "vercel_ai_gateway" ||
     provider === "openrouter" ||
     provider === "requesty" ||
     provider === "aimlapi" ||
@@ -778,36 +783,18 @@ async function credencialDaOrganizacao(
     const provedorEscolhido = typeof provider === "string" && provider !== "" ? provider : null;
     if (provedorEscolhido === null) return { provider: null, apiKey: null };
 
-    // Admin client bypassa RLS: filtro por organização é PROGRAMÁTICO e
-    // obrigatório (CLAUDE.md, anti-pattern 10).
-    const { data } = await admin
-      .from("ai_provider_credentials")
-      .select("api_key_encrypted, api_key_iv, api_key_tag")
-      .eq("organization_id", organizationId)
-      .eq("provider", provedorEscolhido)
-      .eq("is_active", true)
-      .not("validated_at", "is", null)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (!data) return { provider: provedorEscolhido, apiKey: null };
+    const cred = await resolverCredencialAtivaDaPlataforma({
+      admin,
+      provider: provedorEscolhido,
+    });
+    if (!cred) return { provider: provedorEscolhido, apiKey: null };
 
     return {
       provider: provedorEscolhido,
-      apiKey: decryptKey({
-        ciphertext: byteaToBuffer(data.api_key_encrypted),
-        iv: byteaToBuffer(data.api_key_iv),
-        tag: byteaToBuffer(data.api_key_tag),
-      }),
+      apiKey: cred.apiKey,
     };
   } catch (erro) {
-    // Falha FECHADA na ação (segue para a chave da instalação) e ABERTA na
-    // informação. Sem rastro, uma leitura quebrada — baseline sem a tabela,
-    // chave de decifragem trocada — é indistinguível de "esta organização não
-    // cadastrou credencial", e o operador vê a conta do `.env` sendo debitada
-    // sem nunca saber por quê. Vai só a CLASSE do erro: a mensagem pode
-    // carregar material da credencial, o nome do erro não.
-    logger.warn("credencial da organização não pôde ser lida; seguindo para a chave da instalação", {
+    logger.warn("credencial da plataforma não pôde ser lida; seguindo para a chave da instalação", {
       organizationId,
       erro: erro instanceof Error ? erro.name : typeof erro,
     });
@@ -815,32 +802,21 @@ async function credencialDaOrganizacao(
   }
 }
 
-/** Decifra a chave da organização. Plaintext só existe no retorno. */
+/** Decifra a chave global da plataforma para um binding. Plaintext só existe no retorno. */
 async function decifrarChave(
   credentialId: string | null,
-  organizationId: string,
+  _organizationId: string,
 ): Promise<string | null> {
   if (credentialId === null) return null;
   try {
     const admin = createAdminClient();
-    const { data } = await admin
-      .from("ai_provider_credentials")
-      .select("api_key_encrypted, api_key_iv, api_key_tag")
-      .eq("id", credentialId)
-      .eq("organization_id", organizationId)
-      .eq("is_active", true)
-      .not("validated_at", "is", null)
-      .maybeSingle();
-    if (!data) return null;
-    return decryptKey({
-      ciphertext: byteaToBuffer(data.api_key_encrypted),
-      iv: byteaToBuffer(data.api_key_iv),
-      tag: byteaToBuffer(data.api_key_tag),
+    const cred = await resolverCredencialAtivaDaPlataforma({
+      admin,
+      credentialId,
     });
+    return cred?.apiKey ?? null;
   } catch (erro) {
-    // Mesma regra do catch acima: fecha a ação, abre a informação, e o log leva
-    // só a classe do erro.
-    logger.warn("credencial escolhida no painel não pôde ser decifrada; seguindo para o padrão", {
+    logger.warn("credencial global escolhida não pôde ser decifrada; seguindo para o padrão", {
       credentialId,
       erro: erro instanceof Error ? erro.name : typeof erro,
     });
@@ -862,6 +838,8 @@ function instanciar(
   baseUrl: string | null,
 ): LanguageModel | null {
   switch (provider) {
+    case "vercel_ai_gateway":
+      return createGatewayLanguageModel(modelId, apiKey, baseUrl);
     case "anthropic":
       return createAnthropic({ apiKey })(modelId);
     case "openai":

@@ -1,20 +1,20 @@
+---
+trigger: always_on
+description: Mandatory local testing & resource limits to prevent OOM crashes on this 15 GiB RAM machine
+---
+
 # Local Testing Resource Limits (MANDATORY)
 
-On this machine (16 CPU cores / 15 GiB RAM), running Vitest or TypeScript uncapped across the full ~4,500+ test suite triggers out-of-memory (OOM) system crashes.
+On this machine (16 CPU cores / 15 GiB RAM), running Vitest across many files (even with `--maxWorkers=2`) causes Vite's transform/module cache and worker memory to grow until RAM hits 100% and the PC freezes.
 
 **You MUST follow these rules whenever running tests or checks locally:**
 
-1. **Never run uncapped full-suite commands locally:**
-   - Do **NOT** run `pnpm test:unit`, `pnpm cercas`, or `pnpm gov:verify` without capping workers.
-   - Never let Vitest spawn 16 parallel workers on this machine.
-2. **Always run targeted tests or cap workers to `--maxWorkers=2`:**
-   - Prefer single-file or pattern-filtered runs:
-     ```bash
-     pnpm vitest run path/to/file.test.ts
-     pnpm vitest run -t "test name"
-     ```
-   - When running broader suites (like `cercas`), always cap workers:
-     ```bash
-     pnpm cercas --maxWorkers=2
-     ```
-3. **Avoid full-repo `pnpm typecheck` locally** (`tsconfig.typecheck.json` exceeds 6 GiB heap across all test files); run targeted checks or rely on GitHub Actions CI for the full matrix.
+1. **NEVER run broad or full-suite commands locally:**
+   - Do **NOT** run `pnpm test:unit`, `pnpm cercas`, `pnpm gov:verify`, or directory-wide `vitest run` commands — **not even with `--maxWorkers=2`**.
+2. **ONLY run targeted single-file (or 1–3 explicit files) tests locally with 1 worker:**
+   ```bash
+   pnpm vitest run path/to/file.test.ts --maxWorkers=1
+   pnpm vitest run path/to/file.test.ts -t "test name" --maxWorkers=1
+   ```
+3. **NEVER run full-repo `pnpm typecheck` locally** (`tsconfig.typecheck.json` exceeds 6 GiB heap across all test files).
+4. **Rely on GitHub Actions CI** for `cercas`, full `test:unit`, `typecheck`, `invariants`, and `e2e`.

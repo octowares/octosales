@@ -31,9 +31,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { audit } from "@/lib/audit";
 import { logger } from "@/lib/logger";
+import { resolverBindingParaOrg } from "@/lib/ai/plataforma/bindings";
 import { codigoDoEscopo, mensagemDoEscopo, validarEscopoDaVersao } from "@/lib/ai/agents/escopo";
 import { publishAgentVersion } from "@/lib/ai/agents/publish";
-import { PUBLISH_ERROR_CODES, versionCreateSchema, versionPatchSchema } from "@/lib/ai/agents/validation";
+import { PUBLISH_ERROR_CODES, versionCreateSchema, versionPatchSchema, type Provider } from "@/lib/ai/agents/validation";
 import { escolherVersoesDaTela } from "@/lib/ai/agents/versoes-da-tela";
 import { toolIdAceito } from "@/lib/mcp/servidor-externo/ids";
 // Do catálogo estático, e não de `@/lib/mcp/tools`: as ferramentas do MCP que
@@ -106,13 +107,22 @@ export async function salvarRascunhoDaVersao(
   if (!agente) return { ok: false, error: "not_found" };
   if (agente.archived_at) return { ok: false, error: "agent_archived" };
 
+  let provider = v.provider;
+  let model = v.model;
+  if (!provider || !model) {
+    const binding = await resolverBindingParaOrg({ admin, organizationId: orgId, purpose: "agent_turn" }).catch(
+      () => null,
+    );
+    provider = provider ?? ((binding?.binding.provider as Provider | undefined) ?? "anthropic");
+    model = model ?? binding?.binding.model_id ?? "claude-sonnet-4-6";
+  }
+
   // O escopo aponta para coisas que EXISTEM nesta organização.
   const escopo = await validarEscopoDaVersao(admin, orgId, {
-    provider: v.provider,
+    provider,
     pipeline_ids: v.pipeline_ids,
     knowledge_source_ids: v.knowledge_source_ids,
     skill_names: v.skill_names,
-    credential_id: v.credential_id,
     channel_session_id: v.channel_session_id,
   });
   if (!escopo.ok) {
@@ -135,7 +145,11 @@ export async function salvarRascunhoDaVersao(
     if (!patch.success) {
       return { ok: false, error: "validation_failed", details: patch.error.flatten() };
     }
-    const update: Record<string, unknown> = { ...patch.data };
+    const update: Record<string, unknown> = {
+      ...patch.data,
+      ...(patch.data.provider ? {} : { provider }),
+      ...(patch.data.model ? {} : { model }),
+    };
     const { data: atualizada, error } = await admin
       .from("ai_agent_versions")
       .update(update)
@@ -177,9 +191,8 @@ export async function salvarRascunhoDaVersao(
         agent_id: agentId,
         version_number: numero,
         system_prompt: v.system_prompt,
-        provider: v.provider,
-        model: v.model,
-        credential_id: v.credential_id,
+        provider: provider,
+        model: model,
         tool_ids: v.tool_ids,
         trigger_config: v.trigger_config ?? undefined,
         channel_session_id: v.channel_session_id,

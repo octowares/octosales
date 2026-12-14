@@ -31,14 +31,7 @@ export interface EscopoDaVersao {
    * organização E as de plataforma, que valem em toda organização sem instalar.
    */
   skill_names?: string[] | null;
-  /** `null`/ausente = a chave da instalação; não há o que conferir. */
-  credential_id?: string | null;
   channel_session_id?: string | null;
-  /**
-   * O provedor também é escopo: o Zod (compartilhado com o browser) confere que
-   * o sistema o CONHECE; aqui se confere que esta INSTALAÇÃO o oferece — a
-   * assinatura do ChatGPT só com o módulo `login_codex` ligado.
-   */
   provider?: string;
 }
 
@@ -51,7 +44,6 @@ export type ResultadoDoEscopo =
         | "pipeline_ids"
         | "knowledge_source_ids"
         | "skill_names"
-        | "credential_id"
         | "channel_session_id";
       ausentes: string[];
     };
@@ -116,22 +108,14 @@ export async function validarEscopoDaVersao(
     if (ausentes.length > 0) return { ok: false, campo: "skill_names", ausentes };
   }
 
-  // Credencial e canal são referências únicas, e a FK do banco só confere que
-  // a linha EXISTE — não que é desta organização. "De outra organização" e
-  // "não existe" dão a mesma resposta de propósito.
-  const referencias = [
-    ["credential_id", "ai_provider_credentials", escopo.credential_id],
-    ["channel_session_id", "channel_sessions", escopo.channel_session_id],
-  ] as const;
-  for (const [campo, tabela, id] of referencias) {
-    if (!id) continue;
+  if (escopo.channel_session_id) {
     const { data } = await supabase
-      .from(tabela)
+      .from("channel_sessions")
       .select("id")
       .eq("organization_id", organizationId)
-      .eq("id", id)
+      .eq("id", escopo.channel_session_id)
       .maybeSingle();
-    if (!data) return { ok: false, campo, ausentes: [id] };
+    if (!data) return { ok: false, campo: "channel_session_id", ausentes: [escopo.channel_session_id] };
   }
 
   return { ok: true };
@@ -146,8 +130,6 @@ export function mensagemDoEscopo(r: Extract<ResultadoDoEscopo, { ok: false }>): 
       return `Um dos materiais marcados não existe mais, ou foi arquivado (${r.ausentes.length}). Recarregue a página e marque de novo.`;
     case "skill_names":
       return `Uma das skills marcadas não existe mais nesta organização (${r.ausentes.length}). Recarregue a página e marque de novo.`;
-    case "credential_id":
-      return "A credencial escolhida não existe nesta organização. Recarregue a página e escolha de novo.";
     case "channel_session_id":
       return "A conexão escolhida não existe nesta organização. Recarregue a página e escolha de novo.";
     case "provider":

@@ -339,28 +339,25 @@ describe("inline prospecting agent setup", () => {
 });
 
 describe("model and router prerequisites", () => {
-  it("fails closed when there is no usable credential or platform key", async () => {
+  it("fails closed when there is no usable platform credential or env key", async () => {
     mocks.platform.mockReturnValue(null);
     const db = { query: vi.fn().mockResolvedValue({ rows: [] }) } as unknown as pg.PoolClient;
-    await expect(resolveSetupModel(db, org, null, () => true)).rejects.toThrow("Configure uma chave");
+    await expect(resolveSetupModel(db, org, null, () => true)).rejects.toThrow("Nenhuma chave global");
   });
-  // #2458: o modelo escolhido aqui é GRAVADO na versão. Um agente publicado com a
-  // assinatura do ChatGPT, com o módulo desligado, é pulado — e a escolha segue
-  // para a próxima credencial utilizável, em vez de recriar a assinatura.
-  it("skips a provider the installation does not offer and keeps choosing", async () => {
+
+  it("skips a provider the installation does not offer and keeps choosing from platform_ai_credentials", async () => {
     mocks.platform.mockReturnValue(null);
     const db = {
       query: vi.fn(async (sql: string, params?: unknown[]) => {
         if (sql.includes("from ai_agents a"))
           return {
             rows: [
-              { provider: "openai-assinatura", model: "gpt-5.5", credential_id: "cred-assinatura", display_name: "GPT" },
+              { provider: "openai-assinatura", model: "gpt-5.5", display_name: "GPT" },
             ],
           };
         if (sql.includes("from organizations")) return { rows: [{ settings: {} }] };
-        if (sql.includes("from ai_provider_credentials"))
+        if (sql.includes("from public.platform_ai_credentials"))
           return { rows: [{ id: "cred-assinatura", provider: "openai-assinatura" }, { id: "cred-claude", provider: "anthropic" }] };
-        // Modelo para QUALQUER provedor: quem pula a assinatura é `oferece`, não o catálogo.
         if (sql.includes("from ai_models"))
           return {
             rows: [
@@ -373,47 +370,56 @@ describe("model and router prerequisites", () => {
     const semAssinatura = (id: string) => id !== "openai-assinatura";
     expect(await resolveSetupModel(db, org, null, semAssinatura)).toMatchObject({
       provider: "anthropic",
-      credential_id: "cred-claude",
     });
   });
-  // #2931: os modelos da assinatura não estão em `ai_models`; a capacidade vem
-  // da lista DA CONTA. Sem isto, a Prospecção nunca escolhia a assinatura.
-  it("reuses a published subscription agent when its model is in the account list", async () => {
+
+  it("reuses a published agent when its provider has an active platform credential and supports_tools", async () => {
     mocks.platform.mockReturnValue(null);
-    mocks.catalogoDaConta.mockResolvedValueOnce([{ model_id: "gpt-da-conta", supports_tools: true }]);
     const db = {
       query: vi.fn(async (sql: string) => {
         if (sql.includes("from ai_agents a"))
           return {
             rows: [
-              { provider: "openai-assinatura", model: "gpt-da-conta", credential_id: "cred-assinatura", display_name: null, supports_tools: null },
+              { provider: "openai", model: "gpt-4o", display_name: "GPT-4o", supports_tools: true },
+            ],
+          };
+        if (sql.includes("from public.platform_ai_credentials"))
+          return { rows: [{ id: "cred-openai", provider: "openai" }] };
+        return { rows: [] };
+      }),
+    } as unknown as pg.PoolClient;
+    expect(await resolveSetupModel(db, org, null, () => true)).toMatchObject({
+      provider: "openai",
+      model: "gpt-4o",
+    });
+  });
+
+  it("picks the default model from ai_models for the active platform credential provider", async () => {
+    mocks.platform.mockReturnValue(null);
+    const db = {
+      query: vi.fn(async (sql: string) => {
+        if (sql.includes("from organizations")) return { rows: [{ settings: {} }] };
+        if (sql.includes("from public.platform_ai_credentials"))
+          return { rows: [{ id: "cred-openai", provider: "openai" }] };
+        if (sql.includes("from ai_models"))
+          return {
+            rows: [
+              {
+                model_id: "gpt-4.1",
+                display_name: "GPT-4.1",
+                is_default_for_provider: true,
+                supports_tools: true,
+                input_price_per_million_cents: 200,
+                output_price_per_million_cents: 800,
+              },
             ],
           };
         return { rows: [] };
       }),
     } as unknown as pg.PoolClient;
     expect(await resolveSetupModel(db, org, null, () => true)).toMatchObject({
-      provider: "openai-assinatura",
-      model: "gpt-da-conta",
-      credential_id: "cred-assinatura",
-    });
-  });
-  it("picks a subscription model from the account list, never from ai_models", async () => {
-    mocks.platform.mockReturnValue(null);
-    mocks.catalogoDaConta.mockResolvedValueOnce([{ model_id: "gpt-da-conta", supports_tools: true }]);
-    const db = {
-      query: vi.fn(async (sql: string) => {
-        if (sql.includes("from organizations")) return { rows: [{ settings: {} }] };
-        if (sql.includes("from ai_provider_credentials"))
-          return { rows: [{ id: "cred-assinatura", provider: "openai-assinatura" }] };
-        if (sql.includes("from ai_models")) throw new Error("a assinatura não consulta ai_models");
-        return { rows: [] };
-      }),
-    } as unknown as pg.PoolClient;
-    expect(await resolveSetupModel(db, org, null, () => true)).toMatchObject({
-      provider: "openai-assinatura",
-      model: "gpt-da-conta",
-      credential_id: "cred-assinatura",
+      provider: "openai",
+      model: "gpt-4.1",
     });
   });
   it("validates all replacement agents before deleting existing router members", async () => {

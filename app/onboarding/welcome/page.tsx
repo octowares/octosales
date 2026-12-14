@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { WelcomeForm } from "./_form";
 import { marcaDaSaida } from "@/lib/branding/saida";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { lerRetratoDaInstalacao } from "@/lib/instalacao/retrato";
 import { JaEstaPronto } from "../_components/JaEstaPronto";
 import { traduzir } from "@/lib/i18n/dicionario";
@@ -20,7 +21,11 @@ export default async function WelcomePage() {
   const marca = await marcaDaSaida(null);
 
   const supabase = await createClient();
-  const retrato = await lerRetratoDaInstalacao({ supabase, orgId: activeOrg.orgId });
+  const retrato = await lerRetratoDaInstalacao({
+    supabase,
+    adminSupabase: createAdminClient(),
+    orgId: activeOrg.orgId,
+  });
 
   return (
     <div className="space-y-6">

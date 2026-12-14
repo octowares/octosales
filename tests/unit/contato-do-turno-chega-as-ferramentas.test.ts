@@ -42,6 +42,18 @@ vi.mock("@/lib/ai/credentials", () => ({
   CredentialUnavailableError: class extends Error {},
   loadCredential: vi.fn(async () => ({ apiKey: "chave", baseUrl: null })),
 }));
+vi.mock("@/lib/ai/plataforma/credenciais", async (importOriginal) => ({
+  ...((await importOriginal()) as Record<string, unknown>),
+  resolverCredencialAtivaDaPlataforma: vi.fn(async () => ({
+    id: "cred-1",
+    provider: "anthropic",
+    label: "Platform",
+    apiKey: "chave",
+    baseUrl: null,
+    modelsAvailable: [],
+    validatedAt: "2026-10-01T00:00:00Z",
+  })),
+}));
 /**
  * O montador do motor carrega o servidor MCP externo LÁ DENTRO (o próprio dele
  * é quem lê `organizations.settings`), e este teste passa `{}` como supabase de
@@ -61,8 +73,14 @@ vi.mock("@/lib/supabase/admin", () => ({
         select: () => chain,
         update: () => chain,
         eq: () => chain,
+        in: () => chain,
+        is: () => chain,
+        or: () => chain,
+        not: () => chain,
+        order: () => chain,
+        limit: () => chain,
         maybeSingle: async () => ({ data: linhas[tabela] ?? null, error: null }),
-        then: (ok: (v: unknown) => unknown) => ok({ error: null }),
+        then: (ok: (v: unknown) => unknown) => ok({ data: [], error: null }),
       };
       return chain;
     },
@@ -184,7 +202,6 @@ describe("runtime antigo: runAgent repassa o contato do turno", () => {
         system_prompt: "x",
         provider: "anthropic",
         model: "claude",
-        credential_id: "cred-1",
         tool_ids: ["crm_query_external_data"],
         handoff_keywords: [],
         handoff_tool_enabled: false,

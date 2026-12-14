@@ -142,19 +142,11 @@ describe("só as superfícies de CHAVE pedem a união", () => {
     "lib/ai/log-invocation.ts", // grava o provedor da chamada, inclusive o Jev
     "lib/ai/decisao/credencial.ts", // qual chave do Jev está em uso
     "app/api/v1/ai/jev/route.ts", // o cartão do próprio Jev
-    // o cartão do Jev escolhe o PROVEDOR da chave que será cadastrada (OpenRouter
-    // × TypeSafe) — chave, nunca modelo de conversa
-    "app/app/ai/providers/_components/CartaoDoJev.tsx",
-    "app/api/v1/ai/credentials/route.ts", // cadastra a chave
+    "lib/ai/plataforma/catalogo.ts", // catálogo de credenciais globais do operador (admin) inclui Jev (typesafe)
     "hooks/ai/useCredentials.ts", // tipo da LINHA de credencial
-    "app/api/v1/ai/credentials/[id]/route.ts", // gira a chave (o provedor não muda)
     "lib/ai/credenciais/guardar.ts", // cifra, grava e valida a chave de qualquer natureza
     // decifra a credencial pelo id; o runtime que a usa recusa o Jev em buildModel
     "lib/ai/credentials.ts",
-    "app/app/ai/credentials/_components/AddCredentialDialog.tsx",
-    "app/app/ai/credentials/_components/CredentialCard.tsx",
-    "app/app/ai/credentials/_components/CredentialsList.tsx",
-    "app/app/ai/credentials/_components/RotateCredentialDialog.tsx",
     // a cláusula 9 lista os SUBOPERADORES com chave ativa (o Jev recebe cada
     // mensagem); nunca escolhe modelo de conversa
     "lib/legal/operador.ts",
@@ -205,15 +197,8 @@ describe("só as superfícies de CHAVE pedem a união", () => {
     expect(DECLARADOS.filter((c) => !usam.includes(c))).toEqual([]);
   });
 
-  it("as telas que escolhem modelo de conversa derivam de PROVEDORES", () => {
-    // O passo "Qual você contratou" grava a IA da EMPRESA INTEIRA; o seletor do
-    // agente escolhe o cérebro do atendimento. Os dois derivam da lista de
-    // quem conversa — e o gate da Server Action é o mesmo IDS_DE_PROVEDOR.
-    for (const caminho of [
-      "app/onboarding/setup-ai/_inteligencia.tsx",
-      "app/app/ai/agents/[id]/_components/AgentForm.tsx",
-      "app/actions/onboarding/chaveDaIa.ts",
-    ]) {
+  it("o schema de versão e a validação derivam de PROVEDORES", () => {
+    for (const caminho of ["lib/ai/agents/validation.ts"]) {
       const fonte = readFileSync(caminho, "utf8");
       expect(fonte, caminho).toMatch(/\b(PROVEDORES|IDS_DE_PROVEDOR)\b/);
       expect(SIMBOLOS_DA_UNIAO.test(fonte), caminho).toBe(false);

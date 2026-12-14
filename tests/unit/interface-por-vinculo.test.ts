@@ -75,7 +75,7 @@ describe("interface por vínculo é apresentação", () => {
       complete,
     );
     expect(
-      interfaceTemDestino({ preset: "completa", destinos: ["/app/ai/credentials"] }, "agent"),
+      interfaceTemDestino({ preset: "simplificada", destinos: ["/app/ai/agents"] }, "agent"),
     ).toBe(false);
   });
   it("token novo preserva escolha, token antigo omite e usa default na leitura", () => {

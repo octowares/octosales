@@ -38,10 +38,9 @@ import {
   OPENROUTER_ENDPOINT,
   REQUESTY_ENDPOINT,
 } from "@/lib/agent-engine/edge/llm/providers";
-import { CredentialUnavailableError, loadCredential } from "@/lib/ai/credentials";
-import { lerLoginCodexRenovandoSeProxima } from "@/lib/ai/credenciais/login-codex";
+import { createGatewayLanguageModel } from "@/lib/ai/gateway";
+import { resolverCredencialAtivaDaPlataforma } from "@/lib/ai/plataforma/credenciais";
 import { PROVEDOR_POR_ASSINATURA } from "@/lib/ai/pontos/provedores";
-import { PROVEDOR_DE_RESERVA_DA_ASSINATURA } from "@/lib/ai/pontos/reserva-da-assinatura";
 import { fetchParaDestinoDaOrganizacao } from "@/lib/automation/destinos-internos-autorizados";
 import { decidirElegibilidadeDaConversaViaSupabase } from "@/lib/ai/elegibilidade/consulta-supabase";
 import { ttlDaAutorizacaoMs } from "@/lib/ai/elegibilidade/gate";
@@ -118,7 +117,6 @@ interface VersionRow {
   system_prompt: string;
   provider: string;
   model: string;
-  credential_id: string | null;
   tool_ids: string[];
   channel_session_id: string;
   max_steps: number;
@@ -173,9 +171,12 @@ function buildSentinelRegex(keywords: string[]): RegExp | null {
  * lá não existe faria o ensaio passar e a mensagem real falhar.
  */
 export function chaveDePlataforma(provider: string): string | null {
-  const nome = { anthropic: "ANTHROPIC_API_KEY", openai: "OPENAI_API_KEY", openrouter: "OPENROUTER_API_KEY" }[
-    provider
-  ];
+  const nome = {
+    vercel_ai_gateway: "AI_GATEWAY_API_KEY",
+    anthropic: "ANTHROPIC_API_KEY",
+    openai: "OPENAI_API_KEY",
+    openrouter: "OPENROUTER_API_KEY",
+  }[provider];
   if (!nome) return null;
   const v = (process.env[nome] ?? "").trim();
   return v === "" ? null : v;
@@ -187,27 +188,15 @@ export function buildModel(
   modelId: string,
   baseUrl?: string | null,
 ): LanguageModel {
-  // O PAR ANTES DE INSTANCIAR (issue #2377): o ensaio ("Teste" na aba do
-  // agente), o runtime do run e o onboarding passam todos por aqui, e este
-  // switch era o único que não conferia nada. Um `agent_versions` gravado com
-  // `{provider: 'openai', model: 'claude-sonnet-5'}` chegava ao
-  // `createOpenAI(...)(claude-sonnet-5)` e só o 400 do provedor dizia o que
-  // acontecia — depois de a tela ter prometido que o ensaio rodava. A recusa
-  // é anterior à instância, com provedor, modelo e motivo na mensagem.
   const par = validarParProvedorModelo(provider, modelId);
   if (!par.valido) throw new ParProvedorModeloInvalidoError(provider, modelId, par.motivo);
   switch (provider) {
+    case "vercel_ai_gateway":
+      return createGatewayLanguageModel(modelId, apiKey, baseUrl);
     case "anthropic":
       return createAnthropic({ apiKey })(modelId);
     case "openai":
       return createOpenAI({ apiKey })(modelId);
-    // A ASSINATURA (#1639): mesma fábrica da OpenAI, API pública de Responses. O
-    // `apiKey` que chega por aqui é o `access_token` do login por PKCE — quem
-    // o monta é o leitor próprio (`lerLoginCodexRenovandoSeProxima`), nunca a
-    // tela de chave. Sem este caso o ensaio responderia `unsupported_provider`
-    // enquanto o worker atenderia a mensagem real.
-    // A lista da conta vem de GET /v1/models, conforme o contrato oficial
-    // Sign in with ChatGPT; a inferência usa a API pública de Responses abaixo.
     case PROVEDOR_POR_ASSINATURA:
       return createOpenAI({ apiKey, baseURL: OPENAI_CODEX_ENDPOINT })(modelId);
     case "google":
@@ -361,7 +350,7 @@ export async function runAgent(input: RunAgentInput): Promise<RunAgentResult> {
         // valia aqui. Coluna lida que o SELECT não pede é o defeito que
         // `agent-version-columns-drift.test.ts` existe para pegar nas cópias
         // vigiadas; esta não é uma delas.
-        "id, organization_id, agent_id, system_prompt, provider, model, credential_id, tool_ids, channel_session_id, max_steps, token_budget, cost_budget_cents, history_message_window, history_token_window, handoff_keywords, handoff_tool_enabled, created_by, pipeline_ids, knowledge_source_ids",
+        "id, organization_id, agent_id, system_prompt, provider, model, tool_ids, channel_session_id, max_steps, token_budget, cost_budget_cents, history_message_window, history_token_window, handoff_keywords, handoff_tool_enabled, created_by, pipeline_ids, knowledge_source_ids",
       )
       .eq("id", run.agent_version_id)
       .eq("organization_id", run.organization_id)
@@ -379,102 +368,25 @@ export async function runAgent(input: RunAgentInput): Promise<RunAgentResult> {
       .maybeSingle();
     const agent = agentRaw as AgentRow | null;
 
-    // 4) Load credential. Plaintext lives only in this scope.
-    //
-    // Duas origens, na MESMA ordem que `resolveOrgLlmConfig` aplica no turno de
-    // produção: a credencial cadastrada pela tela vence, e na falta dela vale a
-    // chave de plataforma que veio na instalação.
-    //
-    // Sem o segundo caminho, o ensaio recusava com "version has no credential"
-    // justamente na instalação mais comum — a que rodou o `install.sh`, colou a
-    // chave no `.env` e nunca abriu a tela de Credenciais. O agente atendia um
-    // cliente de verdade normalmente, e o botão de testar dizia que não dava.
-    // Ensaio mais rígido que a produção não é cautela: é dizer que está
-    // quebrado o que está funcionando.
+    // 4) Load credential globally (platform_ai_credentials -> .env fallback).
     let credentialApiKey: string;
-    /** O endereço do provedor personalizado (#1642) — nasce junto da credencial. */
     let credentialBaseUrl: string | null = null;
-    /**
-     * Quem RESPONDE este turno. É o provider da versão, exceto quando a
-     * assinatura não tem login utilizável e a reserva assume: aí a chave é a
-     * `openai` da empresa, e montar o modelo com o provider da versão mandaria
-     * essa chave de API ao endpoint do Codex — que não a aceita. Chave e
-     * provider andam juntos, como no `resolveOrgLlmConfig` do motor.
-     */
-    let providerDoTurno: string = version.provider;
-    /**
-     * A RESERVA DA ASSINATURA (#1639), na MESMA escada que o resolvedor do
-     * turno usa: a chave `openai` mais recente, ativa e validada da EMPRESA,
-     * e na falta dela a chave de plataforma da instalação. Sem nenhuma, `null`
-     * — e quem chama responde com o `failRun` de sempre.
-     */
-    const reservaDaAssinatura = async () => {
-      try {
-        const { data } = await createAdminClient()
-          .from("ai_provider_credentials")
-          .select("id")
-          .eq("organization_id", run.organization_id)
-          .eq("provider", PROVEDOR_DE_RESERVA_DA_ASSINATURA)
-          .eq("is_active", true)
-          .not("validated_at", "is", null)
-          .order("created_at", { ascending: false })
-          .limit(1)
-          .maybeSingle();
-        if (data?.id) {
-          const credential = await loadCredential(data.id, run.organization_id);
-          return { apiKey: credential.apiKey };
-        }
-      } catch {
-        // Sem linha utilizável (ou `loadCredential` recusou): a escada cai no
-        // `.env`, exatamente como o turno de produção cai.
-      }
-      const daInstalacao = chaveDePlataforma(PROVEDOR_DE_RESERVA_DA_ASSINATURA);
-      return { apiKey: daInstalacao };
-    }
+    const providerDoTurno: string = version.provider;
 
-    if (version.provider === PROVEDOR_POR_ASSINATURA) {
-      // A ASSINATURA NÃO É CHAVE: o par de tokens mora na linha de login da
-      // empresa e é lido pelo leitor próprio, que ainda renova antes de
-      // devolver (janela de 8 dias, `userId: null`). `loadCredential` recusa
-      // este provider de propósito — mandaria o JSON dos tokens como chave.
-      //
-      // Sem linha utilizável → a RESERVA, e sem ela o `failRun` de sempre:
-      // nenhum erro novo, só o caminho que já existia.
-      const tokens = await lerLoginCodexRenovandoSeProxima({
-        admin: createAdminClient(),
-        orgId: run.organization_id,
-      });
-      if (tokens) {
-        credentialApiKey = tokens.access_token;
-      } else {
-        const reserva = await reservaDaAssinatura();
-        if (!reserva.apiKey) {
-          return await failRun(
-            run,
-            "credential_invalid",
-            `sem linha de login nem chave de reserva para ${version.provider}: conecte a assinatura do ChatGPT em IA › Credenciais`,
-            startedAt,
-          );
-        }
-        credentialApiKey = reserva.apiKey;
-        providerDoTurno = PROVEDOR_DE_RESERVA_DA_ASSINATURA;
-      }
-    } else if (version.credential_id) {
-      try {
-        const credential = await loadCredential(version.credential_id, run.organization_id);
-        credentialApiKey = credential.apiKey;
-        credentialBaseUrl = credential.baseUrl;
-      } catch (err) {
-        const reason = err instanceof CredentialUnavailableError ? err.reason : "decrypt_failed";
-        return await failRun(run, `credential_${reason}`, "credential unavailable", startedAt);
-      }
+    const credPlataforma = await resolverCredencialAtivaDaPlataforma({
+      admin,
+      provider: version.provider,
+    });
+    if (credPlataforma) {
+      credentialApiKey = credPlataforma.apiKey;
+      credentialBaseUrl = credPlataforma.baseUrl;
     } else {
       const daInstalacao = chaveDePlataforma(version.provider);
       if (!daInstalacao) {
         return await failRun(
           run,
           "credential_invalid",
-          `sem chave para ${version.provider}: cadastre em IA › Credenciais ou configure a chave desta instalação`,
+          `sem chave global para ${version.provider}: cadastre em /admin/ai/credentials ou configure no ambiente`,
           startedAt,
         );
       }

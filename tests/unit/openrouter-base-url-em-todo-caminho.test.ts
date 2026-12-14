@@ -21,20 +21,49 @@ vi.mock("@/lib/env", () => ({
   },
 }));
 
-// Só o 4º caso lê banco: binding da organização em openrouter, sem `base_url`
-// no painel. `@/lib/ai/gateway` fica REAL — é a constante dele que está em jogo.
+// `@/lib/ai/gateway` fica REAL — é a constante dele que está em jogo.
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     from: (tabela: string) => {
       const linha =
-        tabela === "ai_purpose_bindings"
-          ? { provider: "openrouter", credential_id: "cred-1", model_id: "qwen3.8-flash", base_url: null }
-          : { api_key_encrypted: "x", api_key_iv: "y", api_key_tag: "z" };
+        tabela === "platform_ai_bindings"
+          ? {
+              id: "binding-1",
+              plan_id: null,
+              purpose: "sentiment_classify",
+              provider: "openrouter",
+              credential_id: "cred-1",
+              model_id: "qwen3.8-flash",
+              base_url: null,
+              is_enabled: true,
+              updated_at: "2026-10-01T00:00:00Z",
+            }
+          : tabela === "cobranca_assinaturas"
+            ? null
+            : {
+                id: "cred-1",
+                provider: "openrouter",
+                label: "OpenRouter",
+                api_key_encrypted: "x",
+                api_key_iv: "y",
+                api_key_tag: "z",
+                base_url: null,
+                validated_at: "2026-10-01T00:00:00Z",
+                models_available: [],
+                is_active: true,
+              };
       const chain = {
         select: () => chain,
         eq: () => chain,
+        in: () => chain,
+        is: () => chain,
+        or: () => chain,
         not: () => chain,
-        maybeSingle: async () => ({ data: linha }),
+        order: () => chain,
+        limit: () => chain,
+        maybeSingle: async () => ({ data: linha, error: null }),
+        then: <T>(resolve: (v: { data: unknown[]; error: null }) => T) =>
+          Promise.resolve({ data: tabela === "platform_ai_bindings" ? [linha] : [], error: null }).then(resolve),
       };
       return chain;
     },

@@ -1,4 +1,4 @@
-import { listSelectableChannels, type SelectableChannel } from "@/lib/channels/selectable";
+import type { SelectableChannel } from "@/lib/channels/selectable";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { capacidadesPadraoDoOnboarding } from "./capacidades-padrao";
 import { escolherModeloDoProvedor } from "./escolher-modelo";
@@ -89,7 +89,7 @@ export async function publishFirstVersion(
   // `null` quando quem publica é um token de integração: `created_by` aceita
   // nulo, e id de token nunca vai para coluna de pessoa.
   userId: string | null,
-  selection?: { channelId: string; provider: string; model: string; credentialId: string | null },
+  selection?: { channelId: string; provider: string; model: string; credentialId?: string | null },
 ): Promise<PublishOutcome> {
   // Já publicado numa passagem anterior: republicar colidiria com
   // `ai_agent_versions_unique_number` sem ganhar nada.
@@ -158,47 +158,13 @@ export async function publishFirstVersion(
    * Então aqui só se LÊ o provedor da organização. Provedor e modelo continuam
    * saindo da mesma origem, e a leitura do catálogo abaixo é a do provedor lido.
    */
-  let credentialId: string | null = selection ? selection.credentialId : null;
-  /** Provedor cuja credencial colada ainda não foi confirmada pelo provedor. */
-  let chaveEmVerificacao: string | undefined;
-
-  if (!selection) {
-    const { data: credencialDoProvedor } = await admin
-      .from("ai_provider_credentials")
-      .select("id")
-      .eq("organization_id", orgId)
-      .eq("provider", provider)
-      .eq("is_active", true)
-      // `validated_at` não nulo é exigência de `loadCredential`, não capricho:
-      // uma credencial que o provedor ainda não confirmou não é utilizável no
-      // turno — publicar com ela entrega um agente que erra em toda mensagem.
-      .not("validated_at", "is", null)
-      .limit(1)
-      .maybeSingle();
-
-    credentialId = (credencialDoProvedor?.id as string | undefined) ?? null;
-
-    if (!credentialId && !chaveDePlataforma(provider)) {
-      // Nada utilizável — mas pode haver uma chave colada esperando o provedor
-      // confirmar. Nomear isso é o que separa "cole a chave" de "espere um
-      // instante": são causas e conselhos diferentes, e sem o nome do provedor
-      // a tela dizia "não achei chave de X" para quem tinha acabado de colar
-      // uma. A busca é do provedor DA ORGANIZAÇÃO porque, depois da decisão, é
-      // esse o provedor da chave colada no wizard: um passo que grava
-      // `settings.llm` antes de publicar.
-      const { data: pendente } = await admin
-        .from("ai_provider_credentials")
-        .select("provider")
-        .eq("organization_id", orgId)
-        .eq("provider", provider)
-        .eq("is_active", true)
-        .is("validated_at", null)
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      if (pendente?.provider) chaveEmVerificacao = pendente.provider as string;
-    }
-  }
+  const { temCredencialAtivaDaPlataforma } = await import("@/lib/ai/plataforma/credenciais");
+  const temChave =
+    Boolean(chaveDePlataforma(provider) || chaveDePlataforma("vercel_ai_gateway")) ||
+    (await temCredencialAtivaDaPlataforma({ admin, provider }).catch(() => false)) ||
+    (await temCredencialAtivaDaPlataforma({ admin, provider: "vercel_ai_gateway" }).catch(
+      () => false,
+    ));
 
 
   // O modelo daquele provedor. Não existe fallback literal: um id de outro
@@ -254,12 +220,11 @@ export async function publishFirstVersion(
   // nenhum modelo utilizável é defeito de instalação que se resolve antes da
   // chave, e inverter isso mudaria a causa que a tela recebe para quem tem os
   // dois problemas — sem necessidade nenhuma para a #1007.
-  if (!credentialId && !chaveDePlataforma(provider)) {
+  if (!temChave) {
     return {
       published: false,
       reason: "sem_chave",
       provider,
-      ...(chaveEmVerificacao ? { chaveEmVerificacao } : {}),
     };
   }
 
@@ -271,14 +236,8 @@ export async function publishFirstVersion(
       version_number: 1,
       provisioning_origin: selection ? "legacy_reconciliation" : "onboarding",
       system_prompt: systemPrompt,
-      // Provedor e modelo saem SEMPRE da mesma origem — o par é indivisível.
-      // Emprestar só o id do modelo de outro provedor manda um nome que o
-      // endpoint não conhece.
       provider,
       model: modelId,
-      // Sem capacidades o turno não monta ferramenta nenhuma: o agente
-      // entregue conversa e não alcança contato, lead nem funil.
-      credential_id: credentialId,
       tool_ids: selection ? [] : capacidadesPadraoDoOnboarding(),
       pipeline_ids: pipelineIds,
       channel_session_id: canal.id,

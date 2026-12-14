@@ -41,7 +41,6 @@ const VERSAO_PUBLICADA = {
   system_prompt: "prompt da versao",
   provider: "anthropic",
   model: "claude-sonnet-4-6",
-  credential_id: "cred-1",
   tool_ids: ["crm_get_lead", "crm_move_lead_stage", "crm_request_human_handoff"],
   trigger_config: { events: ["message"] },
   channel_session_id: "chan-1",
@@ -174,7 +173,6 @@ describe("duplicateAgentWithVersion", () => {
     expect(versao!.row.split_max_chars).toBe(240);
     expect(versao!.row.followup).toEqual(VERSAO_PUBLICADA.followup);
     expect((versao!.row.followup as { callback_enabled: boolean }).callback_enabled).toBe(false);
-    expect(versao!.row.credential_id).toBe("cred-1");
     expect(versao!.row.channel_session_id).toBe("chan-1");
     expect(versao!.row.system_prompt).toBe("prompt da versao");
   });
@@ -251,7 +249,6 @@ describe("duplicateAgentWithVersion", () => {
     // que o corpo legado nunca teve.
     expect(versao!.row.provider).toBe("anthropic");
     expect(versao!.row.model).toBe("claude-sonnet-4-6");
-    expect(versao!.row.credential_id).toBeNull();
     expect(versao!.row.channel_session_id).toBeNull();
     expect(versao!.row.system_prompt).toBe("prompt do agente");
     // Não é cópia de versão nenhuma — a origem não tinha.

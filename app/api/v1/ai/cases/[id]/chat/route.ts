@@ -161,7 +161,7 @@ async function iaConfiguradaParaACasa(
       llmCfg,
       organizationId,
       persona.fonte === "agente_do_caso"
-        ? { provider: persona.agente.provider, credentialId: persona.agente.credentialId }
+        ? { provider: persona.agente.provider }
         : undefined,
     );
     return true;

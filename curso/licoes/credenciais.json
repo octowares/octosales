@@ -1,7 +1,7 @@
 {
   "id": "credenciais",
   "titulo": "Credenciais",
-  "tela": "/app/ai/credentials",
+  "tela": "/admin/ai/credentials",
   "resumo": "Onde você guarda a chave da sua conta de inteligência artificial, a que os agentes usam para pensar, e confere se ela está funcionando.",
   "licoes": [
     {
@@ -45,7 +45,7 @@
         {
           "id": "p2",
           "titulo": "O que é uma chave de IA",
-          "rota": "/app/ai/credentials",
+          "rota": "/admin/ai/credentials",
           "texto": "Os agentes usam uma inteligência artificial contratada de uma empresa, chamada provedor, como a Anthropic (Claude) ou a OpenAI (GPT). A conta nesse provedor é sua: você contrata direto com ele, e a cobrança vai para essa conta. Para o sistema usar a sua conta, o provedor entrega uma chave: um código longo, que funciona como uma senha. Você cola a chave aqui. Ela fica guardada criptografada e nunca mais aparece inteira na tela, nem para você.",
           "dica": "A chave colocada durante a instalação do sistema não aparece nesta lista, mas os agentes podem usá-la: no editor do agente ela aparece como \"A chave desta instalação\".",
           "destaques": [
@@ -171,7 +171,7 @@
         {
           "id": "p1",
           "titulo": "Validada: a chave funciona",
-          "rota": "/app/ai/credentials",
+          "rota": "/admin/ai/credentials",
           "texto": "Toda chave cadastrada passa por uma conferência: o sistema pergunta ao provedor se ela vale. \"Validada\", em verde, quer dizer que o provedor aceitou a chave. A IA só usa chave validada.",
           "destaques": [
             {
@@ -283,7 +283,7 @@
         {
           "id": "p1",
           "titulo": "Abrir o formulário",
-          "rota": "/app/ai/credentials",
+          "rota": "/admin/ai/credentials",
           "texto": "Antes, entre no site do provedor que você contratou, crie uma chave e copie-a inteira. Depois, volte aqui e clique em \"Adicionar credencial\".",
           "destaques": [
             {
@@ -518,7 +518,7 @@
         {
           "id": "p1",
           "titulo": "Abrir a edição",
-          "rota": "/app/ai/credentials",
+          "rota": "/admin/ai/credentials",
           "texto": "A chave antiga da recepção foi recusada pelo provedor. Para trocá-la, clique no lápis, \"Editar credencial\", no cartão dela.",
           "destaques": [
             {
@@ -622,7 +622,7 @@
         {
           "id": "p3",
           "titulo": "Mudar só o nome",
-          "rota": "/app/ai/credentials",
+          "rota": "/admin/ai/credentials",
           "texto": "Para mudar só o nome, abra a edição pelo lápis, troque o \"Nome\" e deixe \"Nova chave (opcional)\" em branco. Assim a chave continua a mesma e nada é conferido de novo. Aqui a \"Chave de testes\" ganha um nome que diz para que ela serve. O botão \"Salvar\" só fica disponível quando algo mudou.",
           "antes": [
             {
@@ -859,7 +859,7 @@
         {
           "id": "p2",
           "titulo": "A empresa conecta a conta da assinatura",
-          "rota": "/app/ai/credentials",
+          "rota": "/admin/ai/credentials",
           "texto": "Com o recurso ligado, a tela Credenciais ganha no topo o cartão \"Conectar a assinatura do ChatGPT\". Abra o \"Link de acesso\" e entre com a conta que tem a assinatura. No fim, o navegador para num endereço que começa em http://127.0.0.1:1455/auth/callback (o localhost:1455 deste computador) e a página pode não abrir: é esperado. Copie esse endereço inteiro da barra do navegador, cole em \"Endereço em que o navegador parou\" e clique em \"Conectar\".",
           "dica": "O link vale 10 minutos e uma vez só: se a tela disser que o endereço não veio do link aberto aqui, abra o link de novo e cole o endereço novo. A conta conectada fica guardada com cifra e o token é renovado antes de vencer.",
           "destaques": [

@@ -5,7 +5,7 @@ import { escolherAgenteDoNumero, loadPublishedAgentConfig, loadPublishedAgentCon
 
 const baseRow = {
   agent_id: 'a1', version_id: 'v1', agent_name: 'Vendedor', system_prompt: 'p',
-  provider: 'anthropic', model: 'claude-sonnet-4-6', credential_id: null,
+  provider: 'anthropic', model: 'claude-sonnet-4-6',
   max_steps: 8, history_message_window: 30, history_token_window: 8000,
   handoff_keywords: null, handoff_tool_enabled: true, tool_ids: null,
   version_created_by: null, agent_created_by: null,
