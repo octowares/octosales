@@ -102,11 +102,13 @@ export function AdminAiDefaultsClient({ initialDefaults, initialPlaybook }: Prop
         error?: { message?: string };
       };
       if (!res.ok || !json.ok || !json.data?.defaults) {
-        setFeedback({ kind: "error", text: json.error?.message ?? "Erro ao salvar padrões globais." });
+        setFeedback({ kind: "error", text: json.error?.message ?? t("Erro ao salvar padrões globais.") });
         return;
       }
       setDefaults(json.data.defaults);
-      setFeedback({ kind: "ok", text: "Padrões globais salvos e aplicados ao vivo." });
+      setFeedback({ kind: "ok", text: t("Padrões globais salvos e aplicados ao vivo.") });
+    } catch {
+      setFeedback({ kind: "error", text: t("Erro de rede ao salvar padrões globais.") });
     } finally {
       setSaving(false);
     }
@@ -127,12 +129,14 @@ export function AdminAiDefaultsClient({ initialDefaults, initialPlaybook }: Prop
         error?: { message?: string };
       };
       if (!res.ok || !json.ok || !json.data?.playbook) {
-        setFeedback({ kind: "error", text: json.error?.message ?? "Erro ao publicar playbook global." });
+        setFeedback({ kind: "error", text: json.error?.message ?? t("Erro ao publicar playbook global.") });
         return;
       }
       setPlaybook(json.data.playbook);
       setPlaybookContent(json.data.playbook.content ?? "");
-      setFeedback({ kind: "ok", text: "Playbook global publicado ao vivo." });
+      setFeedback({ kind: "ok", text: t("Playbook global publicado ao vivo.") });
+    } catch {
+      setFeedback({ kind: "error", text: t("Erro de rede ao publicar playbook global.") });
     } finally {
       setSaving(false);
     }
@@ -153,12 +157,14 @@ export function AdminAiDefaultsClient({ initialDefaults, initialPlaybook }: Prop
         error?: { message?: string };
       };
       if (!res.ok || !json.ok || !json.data?.playbook) {
-        setFeedback({ kind: "error", text: json.error?.message ?? "Erro ao reverter playbook." });
+        setFeedback({ kind: "error", text: json.error?.message ?? t("Erro ao reverter playbook.") });
         return;
       }
       setPlaybook(json.data.playbook);
       setPlaybookContent(json.data.playbook.content ?? "");
-      setFeedback({ kind: "ok", text: "Versão do playbook restaurada." });
+      setFeedback({ kind: "ok", text: t("Versão do playbook restaurada.") });
+    } catch {
+      setFeedback({ kind: "error", text: t("Erro de rede ao reverter playbook.") });
     } finally {
       setSaving(false);
     }
@@ -167,6 +173,15 @@ export function AdminAiDefaultsClient({ initialDefaults, initialPlaybook }: Prop
   function addDeclarativeRule() {
     const text = newRulePattern.trim();
     if (!text) return;
+    try {
+      new RegExp(text, "i");
+    } catch {
+      setFeedback({
+        kind: "error",
+        text: t("Expressão regular inválida para regra de bloqueio."),
+      });
+      return;
+    }
     const item: GuardrailItem = {
       kind: "regex_output_block",
       pattern: text,
@@ -177,6 +192,7 @@ export function AdminAiDefaultsClient({ initialDefaults, initialPlaybook }: Prop
       ...prev,
       default_guardrails: [...prev.default_guardrails, item],
     }));
+    setFeedback(null);
     setNewRulePattern("");
   }
 

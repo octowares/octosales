@@ -98,11 +98,13 @@ export function AdminAiCredentialsClient({ initialCredentials }: Props) {
       const res = await fetch(`/api/v1/admin/ai/credentials/${id}/revalidate`, { method: "POST" });
       const json = (await res.json()) as { ok?: boolean; error?: { message?: string } };
       if (!res.ok || !json.ok) {
-        setFeedback({ kind: "error", text: json.error?.message ?? "Revalidação falhou." });
+        setFeedback({ kind: "error", text: json.error?.message ?? t("Revalidação falhou.") });
       } else {
-        setFeedback({ kind: "ok", text: "Chave revalidada junto ao provedor." });
+        setFeedback({ kind: "ok", text: t("Chave revalidada junto ao provedor.") });
       }
       await refreshList();
+    } catch {
+      setFeedback({ kind: "error", text: t("Erro de rede ao revalidar a credencial.") });
     } finally {
       setBusyId(null);
     }
@@ -118,9 +120,11 @@ export function AdminAiCredentialsClient({ initialCredentials }: Props) {
         body: JSON.stringify({ is_active: !cred.is_active }),
       });
       if (!res.ok) {
-        setFeedback({ kind: "error", text: "Falha ao alterar estado da credencial." });
+        setFeedback({ kind: "error", text: t("Falha ao alterar estado da credencial.") });
       }
       await refreshList();
+    } catch {
+      setFeedback({ kind: "error", text: t("Erro de rede ao atualizar a credencial.") });
     } finally {
       setBusyId(null);
     }
@@ -132,11 +136,13 @@ export function AdminAiCredentialsClient({ initialCredentials }: Props) {
     try {
       const res = await fetch(`/api/v1/admin/ai/credentials/${cred.id}`, { method: "DELETE" });
       if (!res.ok) {
-        setFeedback({ kind: "error", text: "Não foi possível remover a credencial." });
+        setFeedback({ kind: "error", text: t("Não foi possível remover a credencial.") });
       } else {
-        setFeedback({ kind: "ok", text: `Credencial "${cred.label}" removida.` });
+        setFeedback({ kind: "ok", text: `${t("Credencial removida:")} ${cred.label}` });
       }
       await refreshList();
+    } catch {
+      setFeedback({ kind: "error", text: t("Erro de rede ao remover a credencial.") });
     } finally {
       setBusyId(null);
     }

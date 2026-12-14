@@ -93,6 +93,18 @@ export async function PUT(req: NextRequest) {
     });
   }
 
+  for (const rule of parsed.data.defaults?.default_guardrails ?? []) {
+    if (rule.kind === "regex_output_block" || rule.kind === "regex_input_block") {
+      try {
+        new RegExp(rule.pattern, rule.flags);
+      } catch {
+        return fail("validation_failed", `Expressão regular inválida no guardrail: "${rule.pattern}".`, 400, {
+          requestId,
+        });
+      }
+    }
+  }
+
   const admin = createAdminClient();
   try {
     const defaults = parsed.data.defaults

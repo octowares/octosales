@@ -52,12 +52,25 @@ export const EMPTY_PLATFORM_AI_DEFAULTS: PlatformAiDefaultsRow = {
   updated_at: null,
 };
 
+const VALID_GUARDRAIL_KINDS = new Set([
+  "regex_output_block",
+  "rag_must_hit",
+  "regex_input_block",
+  "window_check",
+  "contact_flag",
+]);
+
 function parseGuardrails(raw: unknown): Guardrails {
   if (!Array.isArray(raw)) return [];
-  return raw.filter(
-    (item): item is Guardrails[number] =>
-      Boolean(item) && typeof item === "object" && typeof (item as { id?: unknown }).id === "string",
-  );
+  return raw.filter((item): item is Guardrails[number] => {
+    if (!item || typeof item !== "object") return false;
+    const obj = item as { kind?: unknown; pattern?: unknown };
+    if (typeof obj.kind !== "string" || !VALID_GUARDRAIL_KINDS.has(obj.kind)) return false;
+    if (obj.kind === "regex_output_block" || obj.kind === "regex_input_block") {
+      return typeof obj.pattern === "string" && obj.pattern.length > 0;
+    }
+    return true;
+  });
 }
 
 function normalizeDefaultsRow(row: Record<string, unknown> | null | undefined): PlatformAiDefaultsRow {

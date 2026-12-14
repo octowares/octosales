@@ -194,4 +194,38 @@ export const TEXTOS_IA_GLOBAL: Record<string, { es: string }> = {
   "Este plano já possui regras personalizadas. Sobrescrever com o Global?": {
     es: "Este plan ya tiene reglas personalizadas. ¿Sobrescribir con Global?",
   },
+  "Erro ao salvar padrões globais.": { es: "Error al guardar estándares globales." },
+  "Padrões globais salvos e aplicados ao vivo.": {
+    es: "Estándares globales guardados y aplicados en vivo.",
+  },
+  "Erro de rede ao salvar padrões globais.": {
+    es: "Error de red al guardar estándares globales.",
+  },
+  "Erro ao publicar playbook global.": { es: "Error al publicar playbook global." },
+  "Playbook global publicado ao vivo.": { es: "Playbook global publicado en vivo." },
+  "Erro de rede ao publicar playbook global.": {
+    es: "Error de red al publicar playbook global.",
+  },
+  "Erro ao reverter playbook.": { es: "Error al revertir playbook." },
+  "Versão do playbook restaurada.": { es: "Versión del playbook restaurada." },
+  "Erro de rede ao reverter playbook.": { es: "Error de red al revertir playbook." },
+  "Expressão regular inválida para regra de bloqueio.": {
+    es: "Expresión regular no válida para regla de bloqueo.",
+  },
+  "Revalidação falhou.": { es: "La revalidación falló." },
+  "Chave revalidada junto ao provedor.": { es: "Clave revalidada con el proveedor." },
+  "Erro de rede ao revalidar a credencial.": {
+    es: "Error de red al revalidar la credencial.",
+  },
+  "Falha ao alterar estado da credencial.": {
+    es: "No se pudo cambiar el estado de la credencial.",
+  },
+  "Erro de rede ao atualizar a credencial.": {
+    es: "Error de red al actualizar la credencial.",
+  },
+  "Não foi possível remover a credencial.": { es: "No se pudo eliminar la credencial." },
+  "Credencial removida:": { es: "Credencial eliminada:" },
+  "Erro de rede ao remover a credencial.": {
+    es: "Error de red al eliminar la credencial.",
+  },
 };
