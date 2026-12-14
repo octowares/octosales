@@ -15,6 +15,7 @@ import {
   isPlatformProviderSupported,
   VALID_PLATFORM_PURPOSES,
 } from "@/lib/ai/plataforma/catalogo";
+import { validarParProvedorModelo } from "@/lib/ai/par-provedor-modelo";
 import {
   listarBindingsDaPlataforma,
   salvarBindingsDaPlataforma,
@@ -134,6 +135,10 @@ export async function PUT(req: NextRequest) {
         return fail("validation_failed", `Provedor "${entry.provider}" não é suportado.`, 400, {
           requestId,
         });
+      }
+      const pairCheck = validarParProvedorModelo(entry.provider, entry.model_id);
+      if (!pairCheck.valido) {
+        return fail("validation_failed", pairCheck.motivo, 422, { requestId });
       }
     }
   }

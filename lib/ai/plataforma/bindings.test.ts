@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   escolherMelhorBinding,
+  resolverBindingParaOrg,
   type PlatformBindingRow,
 } from "./bindings";
 
@@ -51,5 +52,28 @@ describe("escolherMelhorBinding", () => {
     const resolved = escolherMelhorBinding(rows, "agent_turn", planId);
     expect(resolved?.source).toBe("global_purpose");
     expect(resolved?.binding.model_id).toBe("global-agent");
+  });
+
+  it("ignores plan tier when subscription estado is cancelada and falls back to global", async () => {
+    const canceledPool = {
+      query: async (sql: string) => {
+        if (sql.includes("cobranca_assinaturas")) {
+          return { rows: [{ plano_id: "plan-pro", estado: "cancelada" }] };
+        }
+        return {
+          rows: [
+            row({ id: "p-purp", plan_id: "plan-pro", purpose: "agent_turn", model_id: "plan-model" }),
+            row({ id: "g-purp", plan_id: null, purpose: "agent_turn", model_id: "global-model" }),
+          ],
+        };
+      },
+    };
+    const resolved = await resolverBindingParaOrg({
+      pool: canceledPool,
+      organizationId: "org-canceled",
+      purpose: "agent_turn",
+    });
+    expect(resolved?.source).toBe("global_purpose");
+    expect(resolved?.binding.model_id).toBe("global-model");
   });
 });

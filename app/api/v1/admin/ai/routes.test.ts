@@ -175,6 +175,15 @@ describe("admin AI API routes", () => {
     );
     expect(invalidPurpose.status).toBe(400);
 
+    const mismatchPair = await PUT(
+      reqJson({
+        bindings: [
+          { plan_id: null, purpose: "__default__", provider: "anthropic", model_id: "gpt-4o-mini" },
+        ],
+      }),
+    );
+    expect(mismatchPair.status).toBe(422);
+
     mockSalvarBindings.mockResolvedValueOnce([
       { plan_id: null, purpose: "__default__", provider: "vercel_ai_gateway", model_id: "anthropic/claude-sonnet-4.5" },
     ]);

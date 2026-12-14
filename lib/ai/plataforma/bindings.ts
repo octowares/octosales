@@ -163,23 +163,25 @@ async function lerPlanoDaOrganizacao(opts: {
   if (!opts.organizationId) return null;
 
   if (opts.pool) {
-    const { rows } = await opts.pool.query<{ plano_id?: string | null }>(
-      `select plano_id
+    const { rows } = await opts.pool.query<{ plano_id?: string | null; estado?: string | null }>(
+      `select plano_id, estado
          from public.cobranca_assinaturas
         where organization_id = $1
         limit 1`,
       [opts.organizationId],
     );
+    if (rows[0]?.estado === "cancelada") return null;
     return typeof rows[0]?.plano_id === "string" ? rows[0].plano_id : null;
   }
 
   const admin = opts.admin ?? createAdminClient();
   const { data } = await admin
     .from("cobranca_assinaturas")
-    .select("plano_id")
+    .select("plano_id, estado")
     .eq("organization_id", opts.organizationId)
     .maybeSingle();
 
+  if (data?.estado === "cancelada") return null;
   return typeof data?.plano_id === "string" ? data.plano_id : null;
 }
 

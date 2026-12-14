@@ -152,6 +152,32 @@ async function run(): Promise<void> {
     }
   }
 
+  // Verify resolverBindingParaOrg ignores canceled subscriptions even when plan bindings exist
+  const canceledResolved = await bindingsMod.resolverBindingParaOrg({
+    pool: {
+      query: async (sql: string) => {
+        if (sql.includes("cobranca_assinaturas")) {
+          return { rows: [{ plano_id: "plan-pro", estado: "cancelada" }] };
+        }
+        return {
+          rows: [
+            mkRow("pp", "plan-pro", "agent_turn", true),
+            mkRow("gp", null, "agent_turn", true),
+          ],
+        };
+      },
+    },
+    organizationId: "org-canceled-prop",
+    purpose: "agent_turn",
+  });
+  if (!canceledResolved || canceledResolved.source !== "global_purpose" || canceledResolved.binding.id !== "gp") {
+    fail(
+      "canceled_subscription_leak",
+      `canceled org leaked plan binding ${canceledResolved?.source}/${canceledResolved?.binding.id}`,
+    );
+  }
+  checkedStates++;
+
   // 2. CATALOG GROUP PARITY & PROVIDER BOUNDARY INVARIANT
   const groupPurposes = catalogoMod.PLATFORM_MAIN_BINDING_GROUPS.flatMap((g) => [...g.purposes]);
   const invalidGroupPurposes = groupPurposes.filter((p) => !catalogoMod.VALID_PLATFORM_PURPOSES.has(p));
