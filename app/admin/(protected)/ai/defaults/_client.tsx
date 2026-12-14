@@ -247,9 +247,9 @@ export function AdminAiDefaultsClient({ initialDefaults, initialPlaybook }: Prop
                       [field]: fromTri(e.target.value as TriState),
                     }))
                   }
-                  className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs"
+                  className="flex min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-xs lg:min-h-9 lg:py-1"
                 >
-                  <option value="inherit">{t("Herdar padrão do servidor (.env)")}</option>
+                  <option value="inherit">{t("Usar padrão da instalação")}</option>
                   <option value="on">{t("Ligado globalmente")}</option>
                   <option value="off">{t("Desligado globalmente")}</option>
                 </select>
@@ -271,6 +271,7 @@ export function AdminAiDefaultsClient({ initialDefaults, initialPlaybook }: Prop
                 <Label htmlFor="def-temp">{t("Temperatura padrão (0–2)")}</Label>
                 <Input
                   id="def-temp"
+                  className="min-h-11 lg:min-h-9"
                   type="number"
                   step="0.05"
                   min={0}
@@ -289,6 +290,7 @@ export function AdminAiDefaultsClient({ initialDefaults, initialPlaybook }: Prop
                 <Label htmlFor="def-maxtok">{t("Max tokens de resposta (64–4096)")}</Label>
                 <Input
                   id="def-maxtok"
+                  className="min-h-11 lg:min-h-9"
                   type="number"
                   min={64}
                   max={4096}
@@ -306,6 +308,7 @@ export function AdminAiDefaultsClient({ initialDefaults, initialPlaybook }: Prop
                 <Label htmlFor="def-sent">{t("Limiar de sentimento (0–1)")}</Label>
                 <Input
                   id="def-sent"
+                  className="min-h-11 lg:min-h-9"
                   type="number"
                   step="0.05"
                   min={0}
@@ -340,7 +343,7 @@ export function AdminAiDefaultsClient({ initialDefaults, initialPlaybook }: Prop
                       }));
                     }
                   }}
-                  className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs"
+                  className="flex min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-xs lg:min-h-9 lg:py-1"
                 >
                   <option value="off">{t("Desligado")}</option>
                   <option value="typesafe">{t("Ativo — TypeSafe")}</option>
@@ -358,7 +361,7 @@ export function AdminAiDefaultsClient({ initialDefaults, initialPlaybook }: Prop
                       embedding_family: (e.target.value || null) as "openai" | "google" | null,
                     }))
                   }
-                  className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs"
+                  className="flex min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-xs lg:min-h-9 lg:py-1"
                 >
                   <option value="">{t("Automático")}</option>
                   <option value="openai">OpenAI (text-embedding-3-small)</option>
@@ -380,7 +383,7 @@ export function AdminAiDefaultsClient({ initialDefaults, initialPlaybook }: Prop
                         | null,
                     }))
                   }
-                  className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs"
+                  className="flex min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-xs lg:min-h-9 lg:py-1"
                 >
                   <option value="">{t("Automático (escada padrão)")}</option>
                   <option value="openai">OpenAI Whisper</option>
@@ -406,8 +409,9 @@ export function AdminAiDefaultsClient({ initialDefaults, initialPlaybook }: Prop
 
             <div className="space-y-2">
               <Label>{t("Promessas proibidas globais (guardrails declarativos)")}</Label>
-              <div className="flex gap-2">
+              <div className="flex flex-col gap-2 sm:flex-row">
                 <Input
+                  className="min-h-11 lg:min-h-9"
                   value={newRulePattern}
                   onChange={(e) => setNewRulePattern(e.target.value)}
                   onKeyDown={(e) => {
@@ -418,7 +422,12 @@ export function AdminAiDefaultsClient({ initialDefaults, initialPlaybook }: Prop
                   }}
                   placeholder={t("Ex.: desconto vitalício ou entrega garantida em 2h")}
                 />
-                <Button type="button" variant="outline" onClick={addDeclarativeRule}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-11 shrink-0 lg:min-h-9"
+                  onClick={addDeclarativeRule}
+                >
                   <Plus size={14} className="mr-1.5" />
                   {t("Adicionar")}
                 </Button>
@@ -442,9 +451,11 @@ export function AdminAiDefaultsClient({ initialDefaults, initialPlaybook }: Prop
                         type="button"
                         variant="ghost"
                         size="sm"
+                        className="min-h-11 min-w-11 shrink-0 lg:min-h-9 lg:min-w-9"
+                        aria-label={t("Remover regra")}
                         onClick={() => removeRule(idx)}
                       >
-                        <Trash size={14} />
+                        <Trash size={14} aria-hidden />
                       </Button>
                     </li>
                   ))}
@@ -467,7 +478,7 @@ export function AdminAiDefaultsClient({ initialDefaults, initialPlaybook }: Prop
               ) : (
                 <span />
               )}
-              <Button type="submit" disabled={saving}>
+              <Button type="submit" className="min-h-11 lg:min-h-9" disabled={saving}>
                 {saving ? t("Salvando…") : t("Salvar padrões ao vivo")}
               </Button>
             </div>
@@ -496,6 +507,7 @@ export function AdminAiDefaultsClient({ initialDefaults, initialPlaybook }: Prop
           <div className="flex justify-end">
             <Button
               type="button"
+              className="min-h-11 lg:min-h-9"
               disabled={saving || !playbookContent.trim()}
               onClick={publishPlaybook}
             >
@@ -515,20 +527,21 @@ export function AdminAiDefaultsClient({ initialDefaults, initialPlaybook }: Prop
                   return (
                     <div
                       key={ver.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-xs"
+                      className="flex flex-col gap-2 rounded-md border px-3 py-2 text-xs sm:flex-row sm:items-center sm:justify-between"
                     >
                       <div className="min-w-0 flex-1 space-y-0.5">
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="font-mono">{ver.id.slice(0, 8)}</span>
                           {current ? <Badge>{t("Em vigor")}</Badge> : null}
                         </div>
-                        <p className="truncate text-muted-foreground">{ver.content_preview}</p>
+                        <p className="break-words text-muted-foreground">{ver.content_preview}</p>
                       </div>
                       {!current ? (
                         <Button
                           type="button"
                           variant="outline"
                           size="sm"
+                          className="min-h-11 shrink-0 lg:min-h-9"
                           disabled={saving}
                           onClick={() => revertPlaybook(ver.id)}
                         >

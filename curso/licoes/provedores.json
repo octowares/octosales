@@ -48,7 +48,7 @@
         {
           "id": "p3",
           "titulo": "O modelo padrão",
-          "texto": "O \"Padrão geral (__default__)\" vale para toda parte sem exceção específica. Em \"Provedor\" fica a empresa de IA, e em \"Modelo\", qual modelo dela.",
+          "texto": "O \"Modelo padrão (todos os pontos)\" vale para toda parte sem exceção específica. Em \"Provedor\" fica a empresa de IA, e em \"Modelo\", qual modelo dela.",
           "dica": "Você pode copiar todas as regras do Global para um plano com o botão \"Copiar do Global\".",
           "antes": [
             { "acao": "aguardar", "alvo": { "role": "button", "nome": "Global (Padrão)", "exato": true } },
@@ -62,7 +62,7 @@
         {
           "id": "p4",
           "titulo": "As partes, agrupadas pelo que fazem",
-          "texto": "Mais abaixo aparecem os grupos principais e o bloco expansível \"Roteamento avançado por ponto\" para ajustar cada função específica do motor de IA.",
+          "texto": "Logo abaixo aparece o painel expansível \"Ajustar modelos por área ou função (opcional)\" e, dentro dele, \"Roteamento avançado por ponto\" para cada função específica do motor de IA.",
           "antes": [
             { "acao": "rolar", "alvo": { "role": "button", "nome": "Global (Padrão)", "exato": true } },
             { "acao": "esperar", "ms": 300 }
@@ -92,7 +92,7 @@
           "id": "p1",
           "titulo": "Abrir roteamento avançado",
           "rota": "/admin/ai/models",
-          "texto": "Em Modelos e Planos, expanda o roteamento avançado ou escolha direto um dos grupos principais, como o classificador rápido de sentimento.",
+          "texto": "Em Modelos e Planos, você pode salvar direto o modelo padrão no topo ou expandir \"Ajustar modelos por área ou função (opcional)\" para escolher outro modelo só em uma área.",
           "antes": [
             { "acao": "aguardar", "alvo": { "role": "heading", "nome": "Provedores, modelos por plano e guardrails ao vivo", "exato": true } },
             { "acao": "rolar", "alvo": { "role": "button", "nome": "Salvar", "exato": true } },

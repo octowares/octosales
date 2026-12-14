@@ -134,7 +134,7 @@ export function AdminAiCredentialsClient({ initialCredentials }: Props) {
     if (
       typeof window !== "undefined" &&
       !window.confirm(
-        `${t("Remover credencial global? Todos os pontos vinculados voltarão para a próxima chave ativa ou .env.")} (${cred.label})`,
+        `${t("Remover credencial global? Todos os pontos vinculados voltarão para a próxima chave ativa ou padrão da instalação.")} (${cred.label})`,
       )
     ) {
       return;
@@ -158,6 +158,21 @@ export function AdminAiCredentialsClient({ initialCredentials }: Props) {
 
   return (
     <div className="space-y-6">
+      <div className="grid gap-2 rounded-lg border bg-muted/30 p-3 text-xs sm:grid-cols-3">
+        <div>
+          <span className="font-medium text-foreground">{t("1. Chaves de IA")}</span>
+          <p className="text-muted-foreground">{t("Cole e valide pelo menos uma chave global.")}</p>
+        </div>
+        <div>
+          <span className="font-medium text-foreground">{t("2. Modelo padrão")}</span>
+          <p className="text-muted-foreground">{t("Defina o modelo principal na aba Modelos e Planos.")}</p>
+        </div>
+        <div>
+          <span className="font-medium text-foreground">{t("3. Guardrails ao vivo")}</span>
+          <p className="text-muted-foreground">{t("Ajuste limites e diretrizes em Padrões e Guardrails.")}</p>
+        </div>
+      </div>
+
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
@@ -178,7 +193,7 @@ export function AdminAiCredentialsClient({ initialCredentials }: Props) {
                 id="platform-cred-provider"
                 value={provider}
                 onChange={(e) => handleProviderChange(e.target.value)}
-                className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                className="flex min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring lg:min-h-9 lg:py-1"
               >
                 {PLATFORM_CREDENTIAL_PROVIDERS.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -192,6 +207,7 @@ export function AdminAiCredentialsClient({ initialCredentials }: Props) {
               <Label htmlFor="platform-cred-label">{t("Identificação interna")}</Label>
               <Input
                 id="platform-cred-label"
+                className="min-h-11 lg:min-h-9"
                 value={label}
                 onChange={(e) => setLabel(e.target.value)}
                 placeholder={t("Ex.: Gateway Produção")}
@@ -203,6 +219,7 @@ export function AdminAiCredentialsClient({ initialCredentials }: Props) {
               <Label htmlFor="platform-cred-key">{t("Chave de API (API key)")}</Label>
               <Input
                 id="platform-cred-key"
+                className="min-h-11 lg:min-h-9"
                 type="password"
                 autoComplete="new-password"
                 value={apiKey}
@@ -219,6 +236,7 @@ export function AdminAiCredentialsClient({ initialCredentials }: Props) {
               </Label>
               <Input
                 id="platform-cred-baseurl"
+                className="min-h-11 lg:min-h-9"
                 type="url"
                 value={baseUrl}
                 onChange={(e) => setBaseUrl(e.target.value)}
@@ -242,11 +260,15 @@ export function AdminAiCredentialsClient({ initialCredentials }: Props) {
               ) : (
                 <span className="text-xs text-muted-foreground">
                   {t(
-                    "Fallback automático para variáveis de ambiente (.env) quando não houver chave ativa para o provedor.",
+                    "Quando não houver chave ativa para o provedor, o sistema usa automaticamente a chave configurada na instalação.",
                   )}
                 </span>
               )}
-              <Button type="submit" disabled={saving || !apiKey.trim()}>
+              <Button
+                type="submit"
+                className="min-h-11 lg:min-h-9"
+                disabled={saving || !apiKey.trim()}
+              >
                 {saving ? t("Validando chave…") : t("Validar e salvar")}
               </Button>
             </div>
@@ -270,7 +292,7 @@ export function AdminAiCredentialsClient({ initialCredentials }: Props) {
               </p>
               <p className="max-w-md text-xs text-muted-foreground">
                 {t(
-                  "Cadastre sua chave do Vercel AI Gateway ou provedor direto acima. Enquanto estiver vazio, o servidor usa as chaves configuradas no ambiente (.env).",
+                  "Cadastre sua chave do Vercel AI Gateway ou provedor direto acima. Enquanto estiver vazio, o sistema usa as chaves configuradas na instalação.",
                 )}
               </p>
             </CardContent>
@@ -316,11 +338,12 @@ export function AdminAiCredentialsClient({ initialCredentials }: Props) {
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:flex-nowrap">
+                    <div className="flex flex-wrap items-center gap-2 lg:shrink-0 lg:flex-nowrap">
                       <Button
                         type="button"
                         variant="outline"
                         size="sm"
+                        className="min-h-11 lg:min-h-9"
                         disabled={isBusy}
                         onClick={() => handleRevalidate(cred.id)}
                       >
@@ -331,6 +354,7 @@ export function AdminAiCredentialsClient({ initialCredentials }: Props) {
                         type="button"
                         variant="outline"
                         size="sm"
+                        className="min-h-11 lg:min-h-9"
                         disabled={isBusy}
                         onClick={() => handleToggleActive(cred)}
                       >
@@ -340,12 +364,12 @@ export function AdminAiCredentialsClient({ initialCredentials }: Props) {
                         type="button"
                         variant="ghost"
                         size="sm"
-                        className="text-destructive hover:text-destructive"
+                        className="min-h-11 min-w-11 text-destructive hover:text-destructive lg:min-h-9 lg:min-w-9"
                         disabled={isBusy}
                         onClick={() => handleDelete(cred)}
                       >
-                        <Trash size={14} aria-hidden />
-                        <span className="sr-only">{t("Excluir")}</span>
+                        <Trash size={14} className="mr-1.5 lg:mr-0" aria-hidden />
+                        <span className="lg:sr-only">{t("Excluir")}</span>
                       </Button>
                     </div>
                   </CardContent>

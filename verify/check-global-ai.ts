@@ -155,15 +155,15 @@ async function run(): Promise<void> {
   // Verify resolverBindingParaOrg ignores canceled subscriptions even when plan bindings exist
   const canceledResolved = await bindingsMod.resolverBindingParaOrg({
     pool: {
-      query: async (sql: string) => {
+      query: async <T extends Record<string, unknown> = Record<string, unknown>>(sql: string) => {
         if (sql.includes("cobranca_assinaturas")) {
-          return { rows: [{ plano_id: "plan-pro", estado: "cancelada" }] };
+          return { rows: [{ plano_id: "plan-pro", estado: "cancelada" }] as unknown as T[] };
         }
         return {
           rows: [
             mkRow("pp", "plan-pro", "agent_turn", true),
             mkRow("gp", null, "agent_turn", true),
-          ],
+          ] as unknown as T[],
         };
       },
     },
@@ -273,7 +273,7 @@ async function run(): Promise<void> {
   const corruptTag = Buffer.from(enc.tag);
   corruptTag[0] = corruptTag[0]! ^ 0xff;
   const corruptPool = {
-    query: async (_sql: string) => {
+    query: async <T extends Record<string, unknown> = Record<string, unknown>>(_sql: string) => {
       if (!_sql.includes("validated_at is not null") || !_sql.includes("is_active = true")) {
         fail("creds_sql_guard", "SQL query omitted is_active or validated_at guard");
       }
@@ -291,7 +291,7 @@ async function run(): Promise<void> {
             models_available: ["gpt-5-mini"],
             is_active: true,
           },
-        ],
+        ] as unknown as T[],
       };
     },
   };
@@ -304,7 +304,7 @@ async function run(): Promise<void> {
   }
 
   const validPool = {
-    query: async () => ({
+    query: async <T extends Record<string, unknown> = Record<string, unknown>>() => ({
       rows: [
         {
           id: "cred-ok",
@@ -318,7 +318,7 @@ async function run(): Promise<void> {
           models_available: ["gpt-5-mini"],
           is_active: true,
         },
-      ],
+      ] as unknown as T[],
     }),
   };
   const okCred = await credsMod.resolverCredencialAtivaDaPlataforma({

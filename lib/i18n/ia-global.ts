@@ -26,8 +26,8 @@ export const TEXTOS_IA_GLOBAL: Record<string, { es: string }> = {
   "Endpoint base": { es: "Endpoint base" },
   "(obrigatório)": { es: "(obligatorio)" },
   "(opcional)": { es: "(opcional)" },
-  "Fallback automático para variáveis de ambiente (.env) quando não houver chave ativa para o provedor.": {
-    es: "Respaldo automático a variables de entorno (.env) cuando no haya clave activa para el proveedor.",
+  "Quando não houver chave ativa para o provedor, o sistema usa automaticamente a chave configurada na instalação.": {
+    es: "Cuando no hay clave activa para el proveedor, el sistema usa automáticamente la clave configurada en la instalación.",
   },
   "Validando chave…": { es: "Validando clave…" },
   "Validar e salvar": { es: "Validar y guardar" },
@@ -35,8 +35,8 @@ export const TEXTOS_IA_GLOBAL: Record<string, { es: string }> = {
   "Nenhuma chave global gravada no banco ainda": {
     es: "Aún no hay ninguna clave global guardada en la base",
   },
-  "Cadastre sua chave do Vercel AI Gateway ou provedor direto acima. Enquanto estiver vazio, o servidor usa as chaves configuradas no ambiente (.env).": {
-    es: "Registra tu clave de Vercel AI Gateway o proveedor directo arriba. Mientras esté vacío, el servidor usa las claves configuradas en el entorno (.env).",
+  "Cadastre sua chave do Vercel AI Gateway ou provedor direto acima. Enquanto estiver vazio, o sistema usa as chaves configuradas na instalação.": {
+    es: "Registra tu clave de Vercel AI Gateway o proveedor directo arriba. Mientras esté vacío, el sistema usa las claves configuradas en la instalación.",
   },
   "Validada": { es: "Validada" },
   "Não validada": { es: "No validada" },
@@ -72,7 +72,7 @@ export const TEXTOS_IA_GLOBAL: Record<string, { es: string }> = {
   "Restrição comercial (preços com equipe)": {
     es: "Restricción comercial (precios con el equipo)",
   },
-  "Herdar padrão do servidor (.env)": { es: "Heredar valor del servidor (.env)" },
+  "Usar padrão da instalação": { es: "Usar estándar de la instalación" },
   "Ligado globalmente": { es: "Activado globalmente" },
   "Desligado globalmente": { es: "Desactivado globalmente" },
   "Parâmetros padrão, Jev, Embeddings e STT": {
@@ -228,8 +228,8 @@ export const TEXTOS_IA_GLOBAL: Record<string, { es: string }> = {
   "Erro de rede ao remover a credencial.": {
     es: "Error de red al eliminar la credencial.",
   },
-  "Remover credencial global? Todos os pontos vinculados voltarão para a próxima chave ativa ou .env.": {
-    es: "¿Eliminar credencial global? Todos los puntos vinculados volverán a la siguiente clave activa o .env.",
+  "Remover credencial global? Todos os pontos vinculados voltarão para a próxima chave ativa ou padrão da instalação.": {
+    es: "¿Eliminar credencial global? Todos los puntos vinculados volverán a la siguiente clave activa o estándar de la instalación.",
   },
   "Esta expressão regular já está na lista global.": {
     es: "Esta expresión regular ya está en la lista global.",
@@ -247,4 +247,39 @@ export const TEXTOS_IA_GLOBAL: Record<string, { es: string }> = {
     es: "Para usar Google, pide al administrador de la plataforma configurar la clave global de Google.",
   },
   "Ver execuções da IA": { es: "Ver ejecuciones de IA" },
+  "Credenciais criptografadas e validação": {
+    es: "Credenciales cifradas y validación",
+  },
+  "Roteamento global e por plano": { es: "Enrutamiento global y por plan" },
+  "Guardrails ao vivo, prompts e playbook": {
+    es: "Guardrails en vivo, prompts y playbook",
+  },
+  "1. Chaves de IA": { es: "1. Claves de IA" },
+  "Cole e valide pelo menos uma chave global.": {
+    es: "Pega y valida al menos una clave global.",
+  },
+  "2. Modelo padrão": { es: "2. Modelo predeterminado" },
+  "Defina o modelo principal na aba Modelos e Planos.": {
+    es: "Define el modelo principal en la pestaña Modelos y Planes.",
+  },
+  "3. Guardrails ao vivo": { es: "3. Guardrails en vivo" },
+  "Ajuste limites e diretrizes em Padrões e Guardrails.": {
+    es: "Ajusta límites y directrices en Estándares y Guardrails.",
+  },
+  "Remover regra": { es: "Eliminar regla" },
+  "Passo 1: escolha o modelo padrão para toda a plataforma": {
+    es: "Paso 1: elige el modelo predeterminado para toda la plataforma",
+  },
+  "Modelo padrão deste plano": { es: "Modelo predeterminado de este plan" },
+  "Basta definir e salvar este modelo para que atendimento, retomadas e novas empresas já funcionem. Áreas abaixo são opcionais.": {
+    es: "Basta definir y guardar este modelo para que atención, seguimientos y nuevas empresas ya funcionen. Las áreas abajo son opcionales.",
+  },
+  "Ajustar modelos por área ou função (opcional)": {
+    es: "Ajustar modelos por área o función (opcional)",
+  },
+  "regras específicas": { es: "reglas específicas" },
+  "Herdando do padrão": { es: "Heredando del estándar" },
+  "Personalize apenas se quiser um modelo separado para classificador rápido (Jev), embeddings, transcrição de áudio ou pontos avançados.": {
+    es: "Personaliza solo si quieres un modelo separado para clasificador rápido (Jev), embeddings, transcripción de audio o puntos avanzados.",
+  },
 };

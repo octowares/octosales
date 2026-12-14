@@ -51,8 +51,8 @@ const PURPOSE_META = new Map<string, { label: string; description: string }>([
   [
     DEFAULT_PURPOSE,
     {
-      label: "Padrão geral (__default__)",
-      description: "Usado em qualquer ponto sem regra específica e em novas organizações.",
+      label: "Modelo padrão (todos os pontos)",
+      description: "Usado em qualquer atendimento ou função sem regra específica.",
     },
   ],
   ...PONTOS_DE_IA.map((p) => [p.id, { label: p.rotulo, description: p.oQueFaz }] as const),
@@ -68,6 +68,7 @@ export function AdminAiModelsClient({ initialBindings, credentials, plans, catal
   const t = useT();
   const [bindings, setBindings] = useState<PlatformBindingRow[]>(initialBindings);
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
+  const [showAreaRouting, setShowAreaRouting] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [drafts, setDrafts] = useState<Record<string, DraftRow>>({});
   const [savingKey, setSavingKey] = useState<string | null>(null);
@@ -287,6 +288,7 @@ export function AdminAiModelsClient({ initialBindings, credentials, plans, catal
                 type="button"
                 variant="ghost"
                 size="sm"
+                className="min-h-11 lg:min-h-9"
                 disabled={isBusy}
                 onClick={() => saveSingle(purpose, true)}
               >
@@ -296,6 +298,7 @@ export function AdminAiModelsClient({ initialBindings, credentials, plans, catal
             <Button
               type="button"
               size="sm"
+              className="min-h-11 lg:min-h-9"
               disabled={isBusy || !draft.model_id.trim()}
               onClick={() => saveSingle(purpose, false)}
             >
@@ -313,7 +316,7 @@ export function AdminAiModelsClient({ initialBindings, credentials, plans, catal
               id={`${k}-provider`}
               value={draft.provider}
               onChange={(e) => updateDraft(purpose, { provider: e.target.value, credential_id: "" })}
-              className="flex h-10 w-full rounded-md border border-input bg-background px-2.5 text-xs shadow-xs sm:h-8"
+              className="flex min-h-11 w-full rounded-md border border-input bg-background px-2.5 text-sm shadow-xs lg:min-h-9 lg:text-xs"
             >
               {PLATFORM_PROVIDERS.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -330,7 +333,7 @@ export function AdminAiModelsClient({ initialBindings, credentials, plans, catal
             <Input
               id={`${k}-model`}
               list={datalistId}
-              className="h-10 text-xs sm:h-8"
+              className="min-h-11 text-sm lg:min-h-9 lg:text-xs"
               value={draft.model_id}
               onChange={(e) => updateDraft(purpose, { model_id: e.target.value })}
               placeholder={t("Ex.: anthropic/claude-sonnet-4.5 ou gpt-5-mini")}
@@ -352,7 +355,7 @@ export function AdminAiModelsClient({ initialBindings, credentials, plans, catal
               id={`${k}-cred`}
               value={draft.credential_id}
               onChange={(e) => updateDraft(purpose, { credential_id: e.target.value })}
-              className="flex h-10 w-full rounded-md border border-input bg-background px-2.5 text-xs shadow-xs sm:h-8"
+              className="flex min-h-11 w-full rounded-md border border-input bg-background px-2.5 text-sm shadow-xs lg:min-h-9 lg:text-xs"
             >
               <option value="">{t("Automática do provedor")}</option>
               {providerCreds.map((c) => (
@@ -367,18 +370,26 @@ export function AdminAiModelsClient({ initialBindings, credentials, plans, catal
     );
   }
 
+  const specificOverridesCount = useMemo(
+    () =>
+      bindings.filter((b) => b.plan_id === selectedPlanId && b.purpose !== DEFAULT_PURPOSE).length,
+    [bindings, selectedPlanId],
+  );
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div
           className="flex flex-wrap items-center gap-2"
-          role="tablist"
+          role="group"
           aria-label={t("Escopo por plano")}
         >
           <Button
             type="button"
             variant={selectedPlanId === null ? "default" : "outline"}
             size="sm"
+            className="min-h-11 lg:min-h-9"
+            aria-pressed={selectedPlanId === null}
             onClick={() => setSelectedPlanId(null)}
           >
             {t("Global (Padrão)")}
@@ -391,6 +402,8 @@ export function AdminAiModelsClient({ initialBindings, credentials, plans, catal
                 type="button"
                 variant={selectedPlanId === plan.id ? "default" : "outline"}
                 size="sm"
+                className="min-h-11 lg:min-h-9"
+                aria-pressed={selectedPlanId === plan.id}
                 onClick={() => setSelectedPlanId(plan.id)}
               >
                 {plan.nome}
@@ -407,6 +420,7 @@ export function AdminAiModelsClient({ initialBindings, credentials, plans, catal
               type="button"
               variant="secondary"
               size="sm"
+              className="min-h-11 lg:min-h-9"
               disabled={savingKey !== null}
               onClick={copyAllFromGlobal}
             >
@@ -432,41 +446,99 @@ export function AdminAiModelsClient({ initialBindings, credentials, plans, catal
       </div>
 
       <div className="grid gap-4">
-        {PLATFORM_MAIN_BINDING_GROUPS.map((group) => (
-          <Card key={group.key}>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base">{group.label}</CardTitle>
-              <CardDescription>{group.description}</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {group.purposes.map((purpose) => renderPurposeEditor(purpose))}
-            </CardContent>
-          </Card>
-        ))}
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base">
+              {selectedPlanId === null
+                ? t("Passo 1: escolha o modelo padrão para toda a plataforma")
+                : t("Modelo padrão deste plano")}
+            </CardTitle>
+            <CardDescription>
+              {t(
+                "Basta definir e salvar este modelo para que atendimento, retomadas e novas empresas já funcionem. Áreas abaixo são opcionais.",
+              )}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>{renderPurposeEditor(DEFAULT_PURPOSE)}</CardContent>
+        </Card>
 
         <Card>
           <CardHeader className="pb-3">
             <button
               type="button"
-              onClick={() => setShowAdvanced((v) => !v)}
-              className="flex w-full items-center justify-between text-left"
+              onClick={() => setShowAreaRouting((v) => !v)}
+              aria-expanded={showAreaRouting}
+              className="flex min-h-11 w-full items-center justify-between gap-3 text-left"
             >
               <div>
-                <CardTitle className="text-base">
-                  {t("Roteamento avançado por ponto")} ({ADVANCED_PURPOSES.length} {t("pontos")})
-                </CardTitle>
+                <div className="flex flex-wrap items-center gap-2">
+                  <CardTitle className="text-base">
+                    {t("Ajustar modelos por área ou função (opcional)")}
+                  </CardTitle>
+                  {specificOverridesCount > 0 ? (
+                    <Badge variant="secondary">
+                      {specificOverridesCount} {t("regras específicas")}
+                    </Badge>
+                  ) : (
+                    <Badge variant="outline">{t("Herdando do padrão")}</Badge>
+                  )}
+                </div>
                 <CardDescription>
                   {t(
-                    "Ajuste fino opcional por função específica do motor de agentes, mídia, RAG e prospecção.",
+                    "Personalize apenas se quiser um modelo separado para classificador rápido (Jev), embeddings, transcrição de áudio ou pontos avançados.",
                   )}
                 </CardDescription>
               </div>
-              {showAdvanced ? <CaretUp size={18} /> : <CaretDown size={18} />}
+              {showAreaRouting ? <CaretUp size={18} /> : <CaretDown size={18} />}
             </button>
           </CardHeader>
-          {showAdvanced ? (
-            <CardContent className="space-y-3">
-              {ADVANCED_PURPOSES.map((p) => renderPurposeEditor(p.id))}
+
+          {showAreaRouting ? (
+            <CardContent className="space-y-4">
+              {PLATFORM_MAIN_BINDING_GROUPS.map((group) => {
+                const areaPurposes = group.purposes.filter((p) => p !== DEFAULT_PURPOSE);
+                if (areaPurposes.length === 0) return null;
+                return (
+                  <Card key={group.key}>
+                    <CardHeader className="pb-3">
+                      <CardTitle className="text-base">{group.label}</CardTitle>
+                      <CardDescription>{group.description}</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-3">
+                      {areaPurposes.map((purpose) => renderPurposeEditor(purpose))}
+                    </CardContent>
+                  </Card>
+                );
+              })}
+
+              <Card>
+                <CardHeader className="pb-3">
+                  <button
+                    type="button"
+                    onClick={() => setShowAdvanced((v) => !v)}
+                    aria-expanded={showAdvanced}
+                    className="flex min-h-11 w-full items-center justify-between gap-3 text-left"
+                  >
+                    <div>
+                      <CardTitle className="text-base">
+                        {t("Roteamento avançado por ponto")} ({ADVANCED_PURPOSES.length}{" "}
+                        {t("pontos")})
+                      </CardTitle>
+                      <CardDescription>
+                        {t(
+                          "Ajuste fino opcional por função específica do motor de agentes, mídia, RAG e prospecção.",
+                        )}
+                      </CardDescription>
+                    </div>
+                    {showAdvanced ? <CaretUp size={18} /> : <CaretDown size={18} />}
+                  </button>
+                </CardHeader>
+                {showAdvanced ? (
+                  <CardContent className="space-y-3">
+                    {ADVANCED_PURPOSES.map((p) => renderPurposeEditor(p.id))}
+                  </CardContent>
+                ) : null}
+              </Card>
             </CardContent>
           ) : null}
         </Card>
