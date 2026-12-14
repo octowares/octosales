@@ -45,7 +45,7 @@ export function AdminAiTabs() {
             href={tab.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm transition-colors",
+              "inline-flex min-h-11 items-center gap-2 rounded-md border px-3 py-2 text-sm transition-colors sm:min-h-9",
               active
                 ? "border-primary/40 bg-primary/10 font-medium text-foreground"
                 : "border-transparent bg-muted/40 text-muted-foreground hover:bg-muted hover:text-foreground",

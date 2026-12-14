@@ -316,7 +316,7 @@ export function AdminAiCredentialsClient({ initialCredentials }: Props) {
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:flex-nowrap">
                       <Button
                         type="button"
                         variant="outline"

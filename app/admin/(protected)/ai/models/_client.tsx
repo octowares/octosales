@@ -313,7 +313,7 @@ export function AdminAiModelsClient({ initialBindings, credentials, plans, catal
               id={`${k}-provider`}
               value={draft.provider}
               onChange={(e) => updateDraft(purpose, { provider: e.target.value, credential_id: "" })}
-              className="flex h-8 w-full rounded-md border border-input bg-background px-2.5 text-xs shadow-xs"
+              className="flex h-10 w-full rounded-md border border-input bg-background px-2.5 text-xs shadow-xs sm:h-8"
             >
               {PLATFORM_PROVIDERS.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -330,7 +330,7 @@ export function AdminAiModelsClient({ initialBindings, credentials, plans, catal
             <Input
               id={`${k}-model`}
               list={datalistId}
-              className="h-8 text-xs"
+              className="h-10 text-xs sm:h-8"
               value={draft.model_id}
               onChange={(e) => updateDraft(purpose, { model_id: e.target.value })}
               placeholder={t("Ex.: anthropic/claude-sonnet-4.5 ou gpt-5-mini")}
@@ -352,7 +352,7 @@ export function AdminAiModelsClient({ initialBindings, credentials, plans, catal
               id={`${k}-cred`}
               value={draft.credential_id}
               onChange={(e) => updateDraft(purpose, { credential_id: e.target.value })}
-              className="flex h-8 w-full rounded-md border border-input bg-background px-2.5 text-xs shadow-xs"
+              className="flex h-10 w-full rounded-md border border-input bg-background px-2.5 text-xs shadow-xs sm:h-8"
             >
               <option value="">{t("Automática do provedor")}</option>
               {providerCreds.map((c) => (
