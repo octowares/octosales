@@ -48,7 +48,8 @@ describe("aviso de saldo da IA", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Anthropic");
     expect(screen.getByRole("alert")).toHaveTextContent("em uma etapa da IA");
     expect(screen.getByRole("alert")).not.toHaveTextContent("responda pelo Inbox");
-    expect(screen.getByRole("link")).toHaveAttribute("href", "/app/ai/providers");
+    expect(screen.getByRole("alert")).toHaveTextContent("administrador da plataforma");
+    expect(screen.queryByRole("link")).toBeNull();
 
     estado.role = "viewer";
     tela.rerender(<SaldoDaIaBanner />);

@@ -234,4 +234,17 @@ export const TEXTOS_IA_GLOBAL: Record<string, { es: string }> = {
   "Esta expressão regular já está na lista global.": {
     es: "Esta expresión regular ya está en la lista global.",
   },
+  "Avise o administrador da plataforma para recarregar o saldo do provedor.": {
+    es: "Avisa al administrador de la plataforma para recargar el saldo del proveedor.",
+  },
+  "O agente não consegue consultar o material até isso ser resolvido. Chaves de outro provedor não são usadas sozinhas: o material já preparado só é encontrado com o mesmo provedor. Solicite ao administrador da plataforma que reative a chave global ou troque o provedor, o que refaz a base.": {
+    es: "El agente no puede consultar el material hasta que esto se resuelva. Las claves de otro proveedor no se usan solas: el material ya preparado solo se encuentra con el mismo proveedor. Pide al administrador de la plataforma reactivar la clave global o cambiar el proveedor, lo cual rehace la base.",
+  },
+  "O material é preparado com as credenciais globais configuradas pelo operador da plataforma. Sem uma chave ativa, você pode cadastrar o documento, mas ele fica esperando até o administrador configurar o provedor.": {
+    es: "El material se prepara con las credenciales globales configuradas por el operador de la plataforma. Sin una clave activa, puedes subir el documento, pero queda esperando hasta que el administrador configure el proveedor.",
+  },
+  "Para usar o Google, solicite ao administrador da plataforma que configure a chave global do Google.": {
+    es: "Para usar Google, pide al administrador de la plataforma configurar la clave global de Google.",
+  },
+  "Ver execuções da IA": { es: "Ver ejecuciones de IA" },
 };

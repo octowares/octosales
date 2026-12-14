@@ -1,6 +1,5 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { z } from "zod";
@@ -213,7 +212,6 @@ export async function conectarLoginCodex(
     userAgent: hdrs.get("user-agent"),
   });
 
-  revalidatePath("/app/ai/credentials");
   return { ok: true };
 }
 
@@ -257,6 +255,5 @@ export async function desconectarLoginCodexAgora(): Promise<DesconectarLoginCode
     });
   }
 
-  revalidatePath("/app/ai/credentials");
   return { ok: true };
 }

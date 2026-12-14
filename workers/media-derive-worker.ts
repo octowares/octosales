@@ -30,6 +30,7 @@ import {
   type OrgLlmConfig,
 } from "@/lib/agent-engine/edge/llm/credentials";
 import { createDefaultRegistry } from "@/lib/agent-engine/edge/llm/providers";
+import { resolverBindingParaOrg } from "@/lib/ai/plataforma/bindings";
 import { createPool } from "@/lib/agent-engine/db/pool";
 import { env } from "@/lib/env";
 import type { EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
@@ -784,29 +785,23 @@ async function lerBindingDoPonto(
   credential_id: string | null;
   base_url: string | null;
 } | null> {
-  const { data, error } = await admin
-    .from("ai_purpose_bindings")
-    .select("provider, model_id, credential_id, base_url")
-    .eq("organization_id", organizationId)
-    .eq("purpose", purpose)
-    .eq("is_enabled", true)
-    .maybeSingle();
-  if (error) {
-    logger.warn("[media-derive] não consegui ler o binding do ponto", {
+  try {
+    const resolved = await resolverBindingParaOrg({ admin, organizationId, purpose });
+    if (!resolved) return null;
+    return {
+      provider: resolved.binding.provider,
+      model_id: resolved.binding.model_id,
+      credential_id: resolved.binding.credential_id,
+      base_url: resolved.binding.base_url,
+    };
+  } catch (err) {
+    logger.warn("[media-derive] não consegui ler o binding global do ponto", {
       organization_id: organizationId,
       purpose,
-      error: error.message,
+      error: err instanceof Error ? err.message : String(err),
     });
     return null;
   }
-  return (
-    (data as {
-      provider: string;
-      model_id: string;
-      credential_id: string | null;
-      base_url: string | null;
-    } | null) ?? null
-  );
 }
 
 function buildDeriveDeps(
