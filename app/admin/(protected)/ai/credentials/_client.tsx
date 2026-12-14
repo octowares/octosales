@@ -131,6 +131,14 @@ export function AdminAiCredentialsClient({ initialCredentials }: Props) {
   }
 
   async function handleDelete(cred: PlatformCredentialRow) {
+    if (
+      typeof window !== "undefined" &&
+      !window.confirm(
+        `${t("Remover credencial global? Todos os pontos vinculados voltarão para a próxima chave ativa ou .env.")} (${cred.label})`,
+      )
+    ) {
+      return;
+    }
     setBusyId(cred.id);
     setFeedback(null);
     try {

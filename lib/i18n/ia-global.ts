@@ -228,4 +228,10 @@ export const TEXTOS_IA_GLOBAL: Record<string, { es: string }> = {
   "Erro de rede ao remover a credencial.": {
     es: "Error de red al eliminar la credencial.",
   },
+  "Remover credencial global? Todos os pontos vinculados voltarão para a próxima chave ativa ou .env.": {
+    es: "¿Eliminar credencial global? Todos los puntos vinculados volverán a la siguiente clave activa o .env.",
+  },
+  "Esta expressão regular já está na lista global.": {
+    es: "Esta expresión regular ya está en la lista global.",
+  },
 };

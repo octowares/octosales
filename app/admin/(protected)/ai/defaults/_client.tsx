@@ -52,6 +52,12 @@ function labelDaCamada(
   }
 }
 
+function parseFiniteOrNull(raw: string): number | null {
+  if (raw.trim() === "") return null;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : null;
+}
+
 const GUARDRAIL_LAYER_FIELDS = [
   "guardrail_promessa_semantica",
   "guardrail_jailbreak",
@@ -182,6 +188,16 @@ export function AdminAiDefaultsClient({ initialDefaults, initialPlaybook }: Prop
       });
       return;
     }
+    const duplicate = defaults.default_guardrails.some(
+      (r) => r.kind === "regex_output_block" && r.pattern === text,
+    );
+    if (duplicate) {
+      setFeedback({
+        kind: "error",
+        text: t("Esta expressão regular já está na lista global."),
+      });
+      return;
+    }
     const item: GuardrailItem = {
       kind: "regex_output_block",
       pattern: text,
@@ -263,7 +279,7 @@ export function AdminAiDefaultsClient({ initialDefaults, initialPlaybook }: Prop
                   onChange={(e) =>
                     setDefaults((prev) => ({
                       ...prev,
-                      default_temperature: e.target.value === "" ? null : Number(e.target.value),
+                      default_temperature: parseFiniteOrNull(e.target.value),
                     }))
                   }
                   placeholder={t("Ex.: 0.4")}
@@ -280,7 +296,7 @@ export function AdminAiDefaultsClient({ initialDefaults, initialPlaybook }: Prop
                   onChange={(e) =>
                     setDefaults((prev) => ({
                       ...prev,
-                      default_max_tokens: e.target.value === "" ? null : Number(e.target.value),
+                      default_max_tokens: parseFiniteOrNull(e.target.value),
                     }))
                   }
                   placeholder="1024"
@@ -298,8 +314,7 @@ export function AdminAiDefaultsClient({ initialDefaults, initialPlaybook }: Prop
                   onChange={(e) =>
                     setDefaults((prev) => ({
                       ...prev,
-                      default_sentiment_threshold:
-                        e.target.value === "" ? null : Number(e.target.value),
+                      default_sentiment_threshold: parseFiniteOrNull(e.target.value),
                     }))
                   }
                   placeholder={t("Ex.: 0.7")}
