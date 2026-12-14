@@ -166,7 +166,6 @@ function arvore(cena: Cena) {
       <AgentForm
         mode="edit"
         agent={(cena.agent ?? AGENTE_ROW) as never}
-        credentials={CREDENCIAIS as never}
         channelSessions={SESSOES as never}
         draft={(cena.draft ?? null) as never}
         published={(cena.published ?? VERSAO_1) as never}

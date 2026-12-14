@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { LinhaDoRecurso } from "@/components/recursos-opcionais/LinhaDoRecurso";
@@ -6,7 +7,6 @@ import { loadAuthUser } from "@/lib/auth/server";
 import { lerAssinaturaDasEntregas } from "@/lib/channels/assinatura-das-entregas";
 import { tagDeIdioma } from "@/lib/i18n/datas";
 import { carregarComportamentoDaInstalacao } from "@/lib/instalacao/comportamento-servidor";
-import { empresasParaMolde, lerMoldeDeIa, resumoDoMoldeNoBanco } from "@/lib/instalacao/molde-de-ia-servidor";
 import { MODULOS_AINDA_NAO_LIGAVEIS, MODULOS_OPCIONAIS_POR_FLAG, modulosLigados, type ModuloOpcional } from "@/lib/instalacao/modulos";
 import { empresasDosModulos, lerModulosDaEmpresa } from "@/lib/instalacao/modulos-por-empresa";
 import type { TipoDeSuspensao } from "@/lib/organizacao/operante";
@@ -22,7 +22,6 @@ import { detectarServidor } from "@/lib/recursos-opcionais/estado";
 
 import { FormularioDeComportamento, FormularioDeModulos } from "./_form";
 import { FormularioDeModulosPorEmpresa } from "./_modulos-por-empresa";
-import { FormularioDoMoldeDeIa } from "./_molde-de-ia";
 
 export const metadata = { title: "Recursos opcionais" };
 
@@ -96,20 +95,11 @@ export default async function Page({
   // O valor EFETIVO (linha acima, `.env` como piso): a tela mostra o que está
   // valendo de verdade, e não o que a linha diria se ela existisse.
   const admin = createAdminClient();
-  const [comportamento, ligados, servidor, assinatura, molde] = await Promise.all([
+  const [comportamento, ligados, servidor, assinatura] = await Promise.all([
     carregarComportamentoDaInstalacao(),
     modulosLigados(admin),
     detectarServidor(),
     lerAssinaturaDasEntregas(admin),
-    lerMoldeDeIa(admin),
-  ]);
-  // O molde de IA das empresas novas (migration 9096). Leitura que falhou vira
-  // "nenhum" na tela, com a lista travada: o seletor não oferece escolha sobre
-  // um estado que ninguém leu.
-  const moldeAtual = molde ?? null;
-  const [empresasDoMolde, resumoDoMolde] = await Promise.all([
-    molde === undefined ? Promise.resolve(null) : empresasParaMolde(admin, moldeAtual),
-    moldeAtual ? resumoDoMoldeNoBanco(admin, moldeAtual) : Promise.resolve(null),
   ]);
   // #3868: a EMPRESA escolhida no bloco "Por empresa" chega por query string, e o
   // filtro é por formato de UUID — é identificador indo para consulta, e um valor
@@ -204,7 +194,23 @@ export default async function Page({
             }
           }
         />
-        <FormularioDoMoldeDeIa inicial={moldeAtual} empresas={empresasDoMolde} resumoInicial={resumoDoMolde} />
+        <div
+          id="molde-de-ia"
+          className="rounded-lg border bg-card p-4 text-sm text-muted-foreground flex items-center justify-between gap-4"
+        >
+          <span>
+            {traduzir(
+              "A escolha de chaves, modelos por plano e guardrails padrão de todas as organizações agora é centralizada.",
+              idioma,
+            )}
+          </span>
+          <Link
+            href="/admin/ai/models"
+            className="shrink-0 font-medium text-primary underline underline-offset-4"
+          >
+            {traduzir("Abrir IA Global", idioma)}
+          </Link>
+        </div>
         <ul className="space-y-3">
           {outrasChaves.map((r) => (
             <LinhaDoRecurso

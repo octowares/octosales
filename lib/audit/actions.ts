@@ -1852,6 +1852,14 @@ export const AUDIT_ACTIONS = [
   "channel.social_direct_disconnected",
   "channel.social_direct_deauthorized",
   "channel.social_direct_data_deletion",
+  // Gestão global de IA pelo operador (/admin/ai/*).
+  "platform_ai.credential_created",
+  "platform_ai.credential_updated",
+  "platform_ai.credential_deleted",
+  "platform_ai.credential_revalidated",
+  "platform_ai.bindings_updated",
+  "platform_ai.defaults_updated",
+  "platform_ai.playbook_updated",
 ] as const;
 
 /** Um código de auditoria. Derivado de `AUDIT_ACTIONS` — não redigite a lista. */

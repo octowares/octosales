@@ -48,7 +48,6 @@ describe("Requesty é aceita na ESCRITA", () => {
       system_prompt: "Você é um atendente útil e cordial.",
       provider: "requesty",
       model: "openai/gpt-4o-mini",
-      credential_id: null,
       channel_session_id: null,
     });
     expect(r.success, r.success ? "" : JSON.stringify(r.error.issues)).toBe(true);

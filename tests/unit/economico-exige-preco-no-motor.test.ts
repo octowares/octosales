@@ -23,6 +23,7 @@ import {
 import { traduzir } from "@/lib/i18n/dicionario";
 import { decidirParaOSeam, esquecerCatalogoEconomico } from "@/lib/agent-engine/edge/llm/binding-do-ponto";
 import { precoDoModelo, temPrecoNoMotor } from "@/lib/agent-engine/edge/llm/pricing";
+import { modeloAposentadoNoProvedor } from "@/lib/agent-engine/edge/llm/modelos-aposentados";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
@@ -46,6 +47,7 @@ vi.mock("@/lib/supabase/server", () => ({
   }),
 }));
 
+import { decidirBinding } from "@/lib/ai/pontos/resolver";
 import { GET } from "@/app/api/v1/ai/providers/route";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
@@ -119,25 +121,27 @@ async function modeloDoSeam(habilitados: readonly string[], c: Cenario = OPENAI)
   return d.modelId;
 }
 
-async function modeloDaTela(habilitados: readonly string[], c: Cenario = OPENAI): Promise<string | null> {
-  banco.lista.ai_models = c.catalogo.map((linha) => ({
-    ...linha,
-    display_name: linha.model_id,
-    supports_vision: false,
-    context_window: null,
-  }));
-  banco.unica.organizations = {
-    settings: { llm: { provider: c.provider, default_model: c.defaultModel, enabled_models: habilitados } },
-  };
-  const res = await GET();
-  expect(res.status).toBe(200);
-  const { data } = (await res.json()) as { data: { pontos: { id: string; efetivo: { modelId: string | null } }[] } };
-  const ponto = data.pontos.find((p) => p.id === "stage_classifier");
-  expect(ponto, "stage_classifier sumiu do painel").toBeDefined();
-  return ponto!.efetivo.modelId;
+async function modeloDoPainel(habilitados: readonly string[], c: Cenario = OPENAI): Promise<string | null> {
+  const d = decidirBinding({
+    pontoId: "stage_classifier",
+    binding: null,
+    agentePublicado: null,
+    modeloDeAmbiente: undefined,
+    padraoDaOrganizacao: { provider: c.provider, defaultModel: c.defaultModel },
+    economicoDoProvedor: (provider, atual) =>
+      escolherModeloEconomico(
+        c.catalogo,
+        provider,
+        atual,
+        habilitados,
+        temPrecoNoMotor,
+        modeloAposentadoNoProvedor,
+      ),
+  });
+  return d.modelId;
 }
 
-describe("a tela e o seam concordam", () => {
+describe("o resolver e o seam concordam", () => {
   beforeEach(() => {
     esquecerCatalogoEconomico();
     banco.lista = {};
@@ -151,19 +155,24 @@ describe("a tela e o seam concordam", () => {
     } as unknown as Awaited<ReturnType<typeof requireRole>>);
   });
 
+  it("endpoint de tenant GET /api/v1/ai/providers foi aposentado (410)", async () => {
+    expect((await GET()).status).toBe(410);
+    expect(decidirBinding).toBeTypeOf("function");
+  });
+
   it("só o gpt-5-mini habilitado além do terra: os dois ficam no terra", async () => {
     expect(await modeloDoSeam(SO_O_MINI)).toBe("gpt-5.6-terra");
-    expect(await modeloDaTela(SO_O_MINI)).toBe("gpt-5.6-terra");
+    expect(await modeloDoPainel(SO_O_MINI)).toBe("gpt-5.6-terra");
   });
 
   it("controle: com o nano habilitado, os dois descem para o nano", async () => {
     const comNano = [...SO_O_MINI, "gpt-5.4-nano"];
     expect(await modeloDoSeam(comNano)).toBe("gpt-5.4-nano");
-    expect(await modeloDaTela(comNano)).toBe("gpt-5.4-nano");
+    expect(await modeloDoPainel(comNano)).toBe("gpt-5.4-nano");
   });
 
   // #4925: os Gemini aposentados são os mais baratos do catálogo. O seam os
-  // descarta; se a tela não recebesse o mesmo filtro, anunciaria um modelo
+  // descarta; se o resolver não recebesse o mesmo filtro, anunciaria um modelo
   // que responde 404 enquanto o motor roda o 3.1 Flash-Lite.
   it("Google com aposentados no catálogo: os dois ficam no gemini-3.1-flash-lite", async () => {
     const g = (model_id: string, input: number, output: number) => ({ ...m(model_id, input, output), provider: "google" });
@@ -178,7 +187,7 @@ describe("a tela e o seam concordam", () => {
       defaultModel: "gemini-3.5-flash",
     };
     expect(await modeloDoSeam([], google)).toBe("gemini-3.1-flash-lite");
-    expect(await modeloDaTela([], google)).toBe("gemini-3.1-flash-lite");
+    expect(await modeloDoPainel([], google)).toBe("gemini-3.1-flash-lite");
   });
 });
 

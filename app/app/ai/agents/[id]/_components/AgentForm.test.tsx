@@ -113,7 +113,6 @@ function abrirEditor(followup: Record<string, unknown>, avancado = true) {
       <AgentForm
         mode="edit"
         agent={AGENTE_ROW as never}
-        credentials={[] as never}
         provedoresDaInstalacao={["anthropic"]}
         channelSessions={[] as never}
         draft={v as never}
@@ -241,7 +240,6 @@ function editar(v: Record<string, unknown>, extra: Record<string, unknown> = {})
       <AgentForm
         mode="edit"
         agent={AGENTE_ROW as never}
-        credentials={[]}
         channelSessions={[]}
         draft={v as never}
         published={null}
@@ -266,7 +264,7 @@ describe("modo em que o editor abre (doc 434, opção C)", () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={qc}>
-        <AgentForm mode="create" credentials={[]} channelSessions={[]} />
+        <AgentForm mode="create" channelSessions={[]} />
       </QueryClientProvider>,
     );
     expect(screen.getByText("Configuração simples")).toBeInTheDocument();
@@ -324,17 +322,20 @@ describe("modo em que o editor abre (doc 434, opção C)", () => {
 describe("modo simples — erro em campo escondido", () => {
   beforeEach(() => window.localStorage.removeItem(PREFERENCIA));
 
+  const toolsAcimaDoTeto = Array.from(
+    { length: 35 },
+    (_, i) => `mcp_externo:leitura:ferramenta_${i}`,
+  );
+
   it("mostra o motivo e a porta para o avançado em vez de só travar o Salvar", () => {
-    // Sem `provedoresDaInstalacao`, a chave da instalação não serve: erro em
-    // `credential_id`, campo que o modo simples não mostra.
-    editar(versaoSimples());
+    editar(versaoSimples({ tool_ids: toolsAcimaDoTeto }));
     const aviso = screen.getByTestId("erro-em-campo-avancado");
     fireEvent.click(within(aviso).getByRole("button", { name: /abrir configurações avançadas/i }));
     expect(screen.getByText("Freios de segurança")).toBeInTheDocument();
   });
 
   it("o desvio para consertar o campo NÃO vira preferência do navegador", () => {
-    editar(versaoSimples());
+    editar(versaoSimples({ tool_ids: toolsAcimaDoTeto }));
     const aviso = screen.getByTestId("erro-em-campo-avancado");
     fireEvent.click(within(aviso).getByRole("button", { name: /abrir configurações avançadas/i }));
     expect(window.localStorage.getItem(PREFERENCIA)).toBeNull();
@@ -378,16 +379,11 @@ describe("temConfiguracaoAvancada — o que conta como ajuste fora do simples", 
     ["prioridade própria", {}, { prioridade: 5 }],
     ["outra empresa de IA", {}, { provedorPadrao: "openai" }],
     ["outro modelo", {}, { modeloPadrao: "claude-haiku-5" }],
-    ["chave própria onde a instalação tem chave", { credential_id: "cred-1" }, { provedoresDaInstalacao: ["anthropic"] }],
     ["palavras de transferência trocadas", { handoff_keywords: ["humano"] }, {}],
     ["follow-up ligado", { followup: FOLLOWUP_LIGADO }, {}],
     ["limite de ações", { max_steps: 17 }, {}],
     ["mensagens partidas", { split_messages: true }, {}],
   ])("%s conta como ajuste", (_nome, naVersao, daOrg) => {
     expect(temConfiguracaoAvancada(versaoSimples(naVersao) as never, daOrg)).toBe(true);
-  });
-
-  it("chave própria sem chave na instalação é a única saída, não ajuste", () => {
-    expect(temConfiguracaoAvancada(versaoSimples({ credential_id: "cred-1" }) as never, {})).toBe(false);
   });
 });

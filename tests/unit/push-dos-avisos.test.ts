@@ -150,7 +150,7 @@ describe("aviso da Central → celular", () => {
       // Frase fixa, sem dado de cliente: pode aparecer no modo "só quem mandou".
       corpoSemPrevia: "Recarga el saldo en la cuenta del proveedor: las respuestas salen solas cuando vuelva.",
       tag: "aviso:i4",
-      href: "/app/ai/credentials",
+      href: "/admin/ai/credentials",
     });
   });
 

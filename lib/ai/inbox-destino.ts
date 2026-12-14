@@ -72,7 +72,7 @@ export const REFERENCIAS_DE_AVISO = {
   // A credencial do provedor que ficou sem saldo (`lib/agent-engine/queue/espera-de-saldo.ts`).
   // O remédio é recarregar na conta do provedor, fora do CRM; a tela de
   // credenciais é onde se confere QUAL chave é, e onde se troca por outra.
-  ai_provider_credential: { tabela: "ai_provider_credentials", papel: "admin", rotulo: "Revisar credencial", href: () => "/app/ai/credentials" },
+  ai_provider_credential: { tabela: "platform_ai_credentials", papel: "admin", rotulo: "Revisar credencial global", href: () => "/admin/ai/credentials" },
   // (migration 0655, issue #2529) A tarefa que vence ou que já venceu: o aviso
   // de prazo leva ao TRABALHO que pede gente, e a lista de tarefas é onde ele
   // está (o mesmo destino do push de tarefa criada, em
@@ -129,7 +129,7 @@ export const POLITICAS_DE_AVISO = {
   reactivation_expired: { refs: ["lead", "organization"], orientacao: "Revise no Radar se ainda cabe retomar os negócios indicados." },
   capabilities_missing: { refs: ["conversation"], orientacao: "Peça ao gestor para revisar as ferramentas habilitadas para o assistente deste atendimento." },
   message_send_stuck: { refs: ["conversation"], orientacao: "Confira a resposta que não chegou antes de decidir se precisa enviar novamente." },
-  midia_nao_lida: { refs: [], orientacao: "Peça ao gestor para revisar o provedor e as credenciais de leitura de fotos e áudios.", geral: { papel: "manager", href: "/app/ai/providers", rotulo: "Revisar provedores de IA" } },
+  midia_nao_lida: { refs: [], orientacao: "Solicite ao administrador da plataforma para revisar o provedor e as credenciais globais de leitura de fotos e áudios.", geral: { papel: "manager", href: "/admin/ai/models", rotulo: "Configuração global de IA" } },
   channel_template_review: { refs: [], orientacao: "Confira os modelos na conexão WhatsApp via Parceiro. Este aviso não identifica um modelo específico.", geral: { papel: "admin", href: "/app/connections?aba=parceiro&sub=templates", rotulo: "Revisar modelos do canal" } },
   // (migration 9327, issue #3635) O mesmo evento no canal OFICIAL DIRETO. O
   // `ref_kind='channel_session'` do produtor é o que responde "QUAL conexão" —
@@ -258,7 +258,7 @@ export const POLITICAS_DE_AVISO = {
   // não é uma linha do banco, é o login da conta — e o login mora na tela de
   // Credenciais. O botão diz o que fazer ("Reconectar"), não "revisar", porque
   // nada há para inspecionar: a conta precisa ser conectada de novo.
-  assinatura_desconectada: { refs: [], orientacao: "A conta que paga a assinatura recusou o login. Reconecte em IA › Credenciais; este aviso se resolve sozinho quando o login voltar.", geral: { papel: "admin", href: "/app/ai/credentials", rotulo: "Reconectar a assinatura" } },
+  assinatura_desconectada: { refs: [], orientacao: "A credencial global configurada foi recusada pelo provedor. Atualize em /admin/ai/credentials; este aviso se resolve ao restabelecer a chave.", geral: { papel: "admin", href: "/admin/ai/credentials", rotulo: "Gerenciar credenciais globais" } },
   // `conversation`: a apresentação do catálogo interrompida
   // (`lib/catalogo/retomada-de-apresentacao.ts`) nasce `other` apontando para a
   // conversa. Nenhum kind de conversa existente diz o que ela diz, e o

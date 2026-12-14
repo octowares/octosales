@@ -125,9 +125,6 @@ function abrirEditor(
       <AgentForm
         mode="edit"
         agent={AGENTE_ROW as never}
-        // Instalação fresca: NENHUMA credencial cadastrada na tela de IA, e a
-        // chave da Anthropic vindo do ambiente.
-        credentials={[] as never}
         provedoresDaInstalacao={["anthropic"]}
         channelSessions={(opcoes.canais ?? []) as never}
         draft={versao as never}

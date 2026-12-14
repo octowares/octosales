@@ -20,12 +20,34 @@ const credenciais = vi.hoisted(() => ({ linha: null as Record<string, unknown> |
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     from: (tabela: string) => {
-      const alvo = tabela === "ai_purpose_bindings" ? bindings : credenciais;
+      let requestedPurposes: string[] = [];
       const chain = {
         select: () => chain,
         eq: () => chain,
         not: () => chain,
-        maybeSingle: async () => ({ data: alvo.linha }),
+        in: (_col: string, vals: unknown[]) => {
+          if (_col === "purpose") requestedPurposes = vals.map(String);
+          return chain;
+        },
+        is: () => chain,
+        or: () => chain,
+        order: () => chain,
+        limit: () => chain,
+        maybeSingle: async () => ({
+          data:
+            tabela === "platform_ai_bindings"
+              ? bindings.linha
+              : tabela === "cobranca_assinaturas"
+                ? null
+                : credenciais.linha,
+        }),
+        then: <T>(resolve: (v: { data: unknown[]; error: null }) => T) => {
+          const rows =
+            tabela === "platform_ai_bindings" && bindings.linha
+              ? [{ plan_id: null, purpose: requestedPurposes[0] ?? "sentiment_classify", is_enabled: true, ...bindings.linha }]
+              : [];
+          return Promise.resolve({ data: rows, error: null }).then(resolve);
+        },
       };
       return chain;
     },
@@ -144,9 +166,7 @@ describe("o binding quebrado NÃO derruba o atendimento", () => {
 });
 
 describe("cada ponto lê o SEU binding", () => {
-  it("a consulta é escopada por organização e por ponto", async () => {
-    // Sem os dois filtros, o binding de um ponto vazaria para todos os outros —
-    // e, pior, o de uma organização para outra.
+  it("a consulta é escopada por plano da organização e por ponto", async () => {
     const chamadas: string[] = [];
     vi.doMock("@/lib/supabase/admin", () => ({
       createAdminClient: () => ({
@@ -158,8 +178,18 @@ describe("cada ponto lê o SEU binding", () => {
               chamadas.push(`${col}=${String(val)}`);
               return chain;
             },
+            in: (col: string, vals: unknown[]) => {
+              chamadas.push(`${col}=${vals.map(String).join(",")}`);
+              return chain;
+            },
+            is: () => chain,
+            or: () => chain,
             not: () => chain,
+            order: () => chain,
+            limit: () => chain,
             maybeSingle: async () => ({ data: null }),
+            then: <T>(resolve: (v: { data: unknown[]; error: null }) => T) =>
+              Promise.resolve({ data: [], error: null }).then(resolve),
           };
           return chain;
         },
@@ -168,9 +198,10 @@ describe("cada ponto lê o SEU binding", () => {
     vi.resetModules();
     const mod = await import("@/lib/ai/gateway-binding");
     await mod.resolverModeloDoPonto("jailbreak_detect", ORG, "anthropic/claude-haiku-4-5");
-    expect(chamadas).toContain("ai_purpose_bindings");
+    expect(chamadas).toContain("cobranca_assinaturas");
+    expect(chamadas).toContain("platform_ai_bindings");
     expect(chamadas).toContain(`organization_id=${ORG}`);
-    expect(chamadas).toContain("purpose=jailbreak_detect");
+    expect(chamadas).toContain("purpose=jailbreak_detect,__default__");
   });
 });
 
@@ -205,17 +236,22 @@ describe("sem binding, a credencial da organização manda", () => {
             espiao?.filtros.push(`${col}=${String(val)}`);
             return chain;
           },
+          in: () => chain,
+          is: () => chain,
+          or: () => chain,
           not: () => chain,
           order: () => chain,
           limit: () => chain,
           maybeSingle: async () => ({
             data:
-              tabela === "ai_purpose_bindings"
+              tabela === "platform_ai_bindings" || tabela === "cobranca_assinaturas"
                 ? null
                 : tabela === "organizations"
                   ? { settings: orgSettings }
                   : credencial,
           }),
+          then: <T>(resolve: (v: { data: unknown[]; error: null }) => T) =>
+            Promise.resolve({ data: [], error: null }).then(resolve),
         };
         return chain;
       },
@@ -245,9 +281,7 @@ describe("sem binding, a credencial da organização manda", () => {
     expect((r?.model as { __padrao?: boolean }).__padrao).toBeUndefined();
   });
 
-  it("a credencial é buscada escopada por organização e pelo provider da org", async () => {
-    // Sem os dois filtros, a credencial de uma organização serviria a outra —
-    // ou a chave de um provedor iria para o endpoint de outro (PR #151).
+  it("a credencial é buscada na tabela global da plataforma pelo provider da org", async () => {
     const espiao = { tabelas: [] as string[], filtros: [] as string[] };
     vi.doMock("@/lib/supabase/admin", () => ({
       createAdminClient: montarAdmin(
@@ -259,8 +293,7 @@ describe("sem binding, a credencial da organização manda", () => {
     vi.resetModules();
     const mod = await import("@/lib/ai/gateway-binding");
     await mod.resolverModeloDoPonto("sentiment_classify", ORG, "anthropic/claude-haiku-4-5");
-    expect(espiao.tabelas).toContain("ai_provider_credentials");
-    expect(espiao.filtros).toContain(`organization_id=${ORG}`);
+    expect(espiao.tabelas).toContain("platform_ai_credentials");
     expect(espiao.filtros).toContain("provider=openrouter");
   });
 
@@ -297,17 +330,22 @@ describe("a credencial da organização só vale para modelo que o provider dela
         const chain = {
           select: () => chain,
           eq: () => chain,
+          in: () => chain,
+          is: () => chain,
+          or: () => chain,
           not: () => chain,
           order: () => chain,
           limit: () => chain,
           maybeSingle: async () => ({
             data:
-              tabela === "ai_purpose_bindings"
+              tabela === "platform_ai_bindings" || tabela === "cobranca_assinaturas"
                 ? null
                 : tabela === "organizations"
                   ? { settings: { llm: { provider } } }
                   : { api_key_encrypted: "x", api_key_iv: "y", api_key_tag: "z" },
           }),
+          then: <T>(resolve: (v: { data: unknown[]; error: null }) => T) =>
+            Promise.resolve({ data: [], error: null }).then(resolve),
         };
         return chain;
       },
@@ -372,17 +410,22 @@ describe("naFaltaUsarOPadraoDaOrganizacao", () => {
         const chain = {
           select: () => chain,
           eq: () => chain,
+          in: () => chain,
+          is: () => chain,
+          or: () => chain,
           not: () => chain,
           order: () => chain,
           limit: () => chain,
           maybeSingle: async () => ({
             data:
-              tabela === "ai_purpose_bindings"
+              tabela === "platform_ai_bindings" || tabela === "cobranca_assinaturas"
                 ? null
                 : tabela === "organizations"
                   ? { settings: { llm: { provider: "openai", default_model: "gpt-5.6-terra" } } }
                   : { api_key_encrypted: "x", api_key_iv: "y", api_key_tag: "z" },
           }),
+          then: <T>(resolve: (v: { data: unknown[]; error: null }) => T) =>
+            Promise.resolve({ data: [], error: null }).then(resolve),
         };
         return chain;
       },
@@ -458,6 +501,8 @@ describe("o padrão da organização com o par (provedor, modelo) incoerente", (
             filtros[coluna] = valor;
             return chain;
           },
+          in: () => chain,
+          or: () => chain,
           not: () => chain,
           is: () => chain,
           order: () => chain,
@@ -465,7 +510,7 @@ describe("o padrão da organização com o par (provedor, modelo) incoerente", (
           maybeSingle: async () => ({
             error: erro,
             data:
-              tabela === "ai_purpose_bindings"
+              tabela === "platform_ai_bindings" || tabela === "cobranca_assinaturas"
                 ? null
                 : tabela === "organizations"
                   ? { settings: { llm } }
@@ -477,7 +522,8 @@ describe("o padrão da organização com o par (provedor, modelo) incoerente", (
           }),
           // A leitura do catálogo inteiro (`escolherModeloNoCatalogo`) é
           // aguardada direto na cadeia, sem `maybeSingle`.
-          then: (ok: (r: { data: unknown; error: unknown }) => void) => ok({ data: doCatalogo(), error: erro }),
+          then: (ok: (r: { data: unknown; error: unknown }) => void) =>
+            ok({ data: tabela === "ai_models" ? doCatalogo() : [], error: erro }),
         };
         return chain;
       },

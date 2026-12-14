@@ -70,7 +70,7 @@ describe("destinos da Central", () => {
     ["followup_dead", "followup_enrollment", `/app/ai/followups/enrollments/${ID}`],
     ["qr_rescan", "channel_session", "/app/connections"], ["conhecimento_nao_indexado", "ai_knowledge_source", "/app/ai/knowledge/sources"],
     ["other", "agenda_reminder_sender", "/app/settings/tenant/agenda"],
-    ["other", "ai_provider_credential", "/app/ai/credentials"],
+    ["other", "ai_provider_credential", "/admin/ai/credentials"],
     // O caso aberto na Central, na hora (`lib/escalacao/caso-na-central.handler.ts`).
     ["other", "agent_case", `/app/ai/cases?caso=${ID}`],
     // Doc 301 = B: o run em que a automação segurou o que fala com o cliente.

@@ -282,10 +282,8 @@ describe("Testar classificação com o Jev (onda 2 do Jev, bloco 2.2)", () => {
     });
     expect(screen.getByTestId("teste-escolha-do-jev").textContent).toContain("não respondeu");
     expect(screen.getByTestId("teste-escolha-do-jev").textContent).not.toContain("%");
-    // E leva ao motivo, que mora no cartão dele.
-    expect(within(screen.getByTestId("teste-escolha-do-jev")).getByRole("link", { name: "Ver o motivo no cartão do Jev" })).toHaveAttribute(
-      "href",
-      "/app/ai/providers",
+    expect(screen.getByTestId("teste-escolha-do-jev")).toHaveTextContent(
+      /Verifique a configuração global do Jev com o administrador da plataforma\./,
     );
   });
 });

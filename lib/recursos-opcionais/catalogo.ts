@@ -758,7 +758,7 @@ const DA_EMPRESA: RecursoOpcional[] = [
     nivel: "organizacao",
     padrao: "desligado",
     quemDecide: "manager",
-    href: "/app/ai/providers",
+    href: "/admin/ai/defaults",
     ler: peloSettings((s) => lerConfigDoJev(s).ligado),
   },
   {
@@ -783,8 +783,7 @@ const DA_EMPRESA: RecursoOpcional[] = [
     nivel: "organizacao",
     padrao: "desligado",
     quemDecide: "admin",
-    // A chave mora em `map_provider_credentials`, e esta lista não lê chave: o estado fica na tela.
-    href: "/app/ai/providers",
+    href: "/admin/ai",
   },
   {
     id: "teto_de_gasto",

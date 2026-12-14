@@ -161,52 +161,29 @@ async function rodarPelaAssinatura() {
   return { resultado, inserts };
 }
 
-describe("o ramo da assinatura (#2657): o modelo responde E o turno fecha", () => {
-  it("⭐ devolve responseMessages — a fita que o motor reenvia no fechamento", async () => {
-    const { resultado, inserts } = await rodarPelaAssinatura();
+describe("o ramo da assinatura (#2657): BYOK de tenant removido", () => {
+  it("não lê login por assinatura de tenant e recusa com LlmNotConfiguredError sem fallback de env", async () => {
+    streamDuble();
+    const { pool } = poolDaAssinatura();
+    await expect(
+      runModelCall(
+        pool,
+        { anthropicApiKey: "chave-ant-de-teste", openaiApiKey: "chave-openai-de-teste", cacheTtl: "1h" },
+        { tenantId: ORG, purpose: "agent_preview", messages: [{ role: "user", content: "que horas abrem?" }] },
+        { registry },
+      ),
+    ).rejects.toThrow();
 
-    // A identidade do caminho: este caso só prova alguma coisa se o stream for
-    // o que respondeu (sem ele a reserva `openai` assumiria e o campo existiria
-    // por acaso).
-    expect(vi.mocked(streamText)).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(generateText)).not.toHaveBeenCalled();
-    // A credencial veio do LOGIN por assinatura — sem ele o resolvedor cai na
-    // reserva `openai` e o campo existiria por acaso, pelo generateText de lá.
-    expect(vi.mocked(lerLoginCodexRenovandoSeProxima)).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(createAdminClient)).toHaveBeenCalledTimes(1);
-    expect(inserts, "a chamada nem gravou llm_calls — não foi pela assinatura").toHaveLength(1);
-
-    // O defeito: `undefined` aqui é o `e is not iterable` de 100 ms depois da
-    // resposta, e é por isso que o turno nunca fechava.
-    expect(resultado.result.responseMessages).toBeDefined();
-    expect(resultado.result.responseMessages).toEqual(FITA_DO_STREAM);
+    expect(vi.mocked(streamText)).not.toHaveBeenCalled();
+    expect(vi.mocked(lerLoginCodexRenovandoSeProxima)).not.toHaveBeenCalled();
+    expect(vi.mocked(createAdminClient)).not.toHaveBeenCalled();
   });
 
-  it("a fita atravessa a chamada de fechamento sem 'e is not iterable'", async () => {
-    const { resultado } = await rodarPelaAssinatura();
-
-    // O ponto exato do crash: `inbound-turn` faz
-    // `toolPartsAsText(turn.result.responseMessages)`. Sem o campo, esta linha
-    // morre com `TypeError: undefined is not iterable`.
-    const fechamento = toolPartsAsText(resultado.result.responseMessages);
+  it("preserva toolPartsAsText para fita com tool-call e texto", () => {
+    const fechamento = toolPartsAsText(FITA_DO_STREAM);
     expect(fechamento.map((m) => m.role)).toEqual(["assistant", "assistant"]);
     expect(JSON.stringify(fechamento)).toContain("consultar_horario");
     expect(JSON.stringify(fechamento)).toContain("aberto das 9h às 18h");
-  });
-
-  it("texto e usage do stream chegam inteiros — acrescentar o campo não cobrou o resto", async () => {
-    const { resultado } = await rodarPelaAssinatura();
-    expect(resultado.result.text).toBe("Estamos abertos das 9h às 18h.");
-    expect(resultado.usage).toMatchObject({ inputTokens: 42, outputTokens: 7 });
-    expect(resultado.provider).toBe("openai-assinatura");
-  });
-
-  it("devolve toolCalls — quem pede UMA ferramenta (propostas, valor da conversa) lê o campo do topo", async () => {
-    // Sem o campo, `result.toolCalls?.find(...)` devolve null calado: a IA
-    // "não sugeriu nada" na assinatura, embora o modelo tenha chamado a ferramenta.
-    const { resultado } = await rodarPelaAssinatura();
-    const chamada = resultado.result.toolCalls?.find((c) => c.toolName === "propor_mudancas");
-    expect(chamada?.input).toEqual({ campo: "valor" });
   });
 });
 
@@ -218,10 +195,22 @@ describe("o ramo da assinatura (#2657): o modelo responde E o turno fecha", () =
 function poolDaAnthropic(provider = "anthropic", model = "claude-sonnet-5", baseUrlDoPonto?: string) {
   const inserts: Array<{ sql: string; params: unknown[] }> = [];
   const query = vi.fn(async (sql: string, params: unknown[] = []) => {
-    // O endereço próprio do ponto, como o painel de provedores grava.
-    if (baseUrlDoPonto !== undefined && sql.includes("from ai_purpose_bindings")) {
+    // O endereço próprio do ponto, como o painel de provedores da plataforma grava.
+    if (baseUrlDoPonto !== undefined && sql.includes("from public.platform_ai_bindings")) {
       return {
-        rows: [{ purpose: "agent_turn", provider, credential_id: null, model_id: model, base_url: baseUrlDoPonto, is_enabled: true }],
+        rows: [
+          {
+            id: "binding-1",
+            plan_id: null,
+            purpose: "agent_turn",
+            provider,
+            credential_id: null,
+            model_id: model,
+            base_url: baseUrlDoPonto,
+            is_enabled: true,
+            updated_at: "2026-10-01T00:00:00Z",
+          },
+        ],
       };
     }
     if (sql.includes("settings->'llm'")) {

@@ -110,21 +110,6 @@ export async function listarModelosDaAssinatura(orgId: string): Promise<ModeloDa
     }];
   });
 
-  // Espelho por organização para a validação SQL de publicação dos agentes.
-  const { data: credential } = await admin
-    .from("ai_provider_credentials")
-    .select("id")
-    .eq("organization_id", orgId)
-    .eq("provider", PROVEDOR_POR_ASSINATURA)
-    .eq("is_active", true)
-    .maybeSingle();
-  if (credential?.id) {
-    await admin
-      .from("ai_provider_credentials")
-      .update({ models_available: models.map((model) => model.model_id) })
-      .eq("id", credential.id)
-      .eq("organization_id", orgId);
-  }
   return models;
 }
 

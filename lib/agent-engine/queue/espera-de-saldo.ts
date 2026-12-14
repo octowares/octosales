@@ -184,11 +184,11 @@ export async function avisarFaltaDeSaldo(
   const provedor = provedorSemSaldo(err);
   const idioma = await idiomaDaOrganizacao(db, orgId);
   const { rows } = await db.query<{ id: string }>(
-    `select id from ai_provider_credentials
-      where organization_id = $1 and provider = $2 and is_active
+    `select id from platform_ai_credentials
+      where provider = $1 and is_active
       order by updated_at desc
       limit 1`,
-    [orgId, provedor],
+    [provedor],
   );
   const credencial = rows[0]?.id;
   await insertInboxItem(
@@ -199,7 +199,7 @@ export async function avisarFaltaDeSaldo(
       severity: 'critical',
       title: traduzir(TITULO_DO_AVISO, idioma),
       body: `${traduzir(CORPO_DO_AVISO, idioma)}${provedor ? `\n${traduzir('Provedor', idioma)}: ${provedor}` : ''}`,
-      ...(credencial ? { refKind: 'ai_provider_credential', refId: credencial } : {}),
+      ...(credencial ? { refKind: 'platform_ai_credential', refId: credencial } : {}),
     },
     'kind_e_titulo',
   );

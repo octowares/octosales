@@ -100,6 +100,7 @@ interface Consulta {
   gte(coluna: string, valor: unknown): Consulta;
   lt(coluna: string, valor: unknown): Consulta;
   order(coluna: string, opcoes?: { ascending?: boolean }): Consulta;
+  or(filtro: string): Consulta;
   limit(n: number): Consulta;
   maybeSingle(): Promise<{ data: Linha | null; error: null }>;
   single(): Promise<{ data: Linha | null; error: null }>;
@@ -178,6 +179,7 @@ function fazerAdmin(banco: Banco, rpcs: Linha[]) {
       eq: (col, val) => (filtros.push((l) => l[col] === val), c),
       is: (col, val) => (filtros.push((l) => (l[col] ?? null) === val), c),
       in: (col, vals) => (filtros.push((l) => vals.includes(l[col])), c),
+      or: () => c,
       not: (col, _op, val) => (filtros.push((l) => (l[col] ?? null) !== val), c),
       // Só o operador que o worker usa: `isdistinct` casa NULL (é `IS DISTINCT
       // FROM`), e um operador desconhecido explode em vez de casar tudo calado.
@@ -213,10 +215,22 @@ interface Cenario {
 }
 
 function montarBanco(c: Cenario): Banco {
+  const credenciais = c.credenciais ?? [];
+  const bindings = (c.bindings ?? []).map((b) => ({
+    plan_id: null,
+    is_enabled: true,
+    updated_at: "2026-09-01T00:00:00.000Z",
+    ...b,
+  }));
   return {
     organizations: [{ id: ORG, status: "active", settings: c.settings ?? {}, locale: "pt-BR" }],
-    ai_provider_credentials: c.credenciais ?? [],
-    ai_purpose_bindings: c.bindings ?? [],
+    ai_provider_credentials: credenciais,
+    platform_ai_credentials: credenciais,
+    platform_ai_credentials_safe: credenciais,
+    ai_purpose_bindings: bindings,
+    platform_ai_bindings: bindings,
+    platform_ai_defaults: [],
+    cobranca_assinaturas: [],
     messages: [
       {
         id: MSG,

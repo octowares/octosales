@@ -68,7 +68,6 @@ const CORPO = {
     system_prompt: "Você é a recepção da clínica. Atenda com educação.",
     provider: "anthropic",
     model: "claude-sonnet-5",
-    credential_id: null,
     channel_session_id: null,
   },
 };

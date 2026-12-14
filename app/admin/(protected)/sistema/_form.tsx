@@ -315,9 +315,9 @@ export const MODULOS_NA_TELA: ReadonlyArray<{
     id: "modulo-login-codex",
     rotulo: "Login do Codex por assinatura",
     descricao:
-      "Ligado, cada empresa vê em Credenciais o painel para conectar a própria conta do Codex. Desligado por padrão: sem este interruptor nada aparece para as empresas, e a reserva de chamada continua sendo a chave de API da organização.",
-    foraDoMenu: "Não cria porta no menu do CRM: ele libera um painel em",
-    painelEm: "/app/ai/credentials",
+      "Ligado, habilita o uso de assinatura Codex configurada pelo operador. As credenciais de IA permanecem centralizadas no painel global do operador.",
+    foraDoMenu: "Não cria porta no menu do CRM: o gerenciamento de chaves fica em",
+    painelEm: "/admin/ai/credentials",
   },
   {
     modulo: "setores",

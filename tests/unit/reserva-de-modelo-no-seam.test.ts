@@ -43,22 +43,40 @@ function poolFalso(opts: { enabledModels: string[] }) {
         ],
       };
     }
-    if (sql.includes("from ai_purpose_bindings")) {
+    if (sql.includes("from public.platform_ai_bindings")) {
       return {
         rows: [
           {
+            id: "binding-1",
+            plan_id: null,
             purpose: "stage_classifier",
             provider: "openrouter",
             credential_id: null,
             model_id: "acme/principal-1",
             base_url: ENDERECO_DO_PONTO,
             is_enabled: true,
+            updated_at: "2026-10-01T00:00:00Z",
           },
         ],
       };
     }
-    if (sql.includes("from ai_provider_credentials")) {
-      return { rows: [{ api_key_encrypted: "x", api_key_iv: "y", api_key_tag: "z" }] };
+    if (sql.includes("from public.platform_ai_credentials")) {
+      return {
+        rows: [
+          {
+            id: "cred-1",
+            provider: "anthropic",
+            label: "Platform",
+            api_key_encrypted: "x",
+            api_key_iv: "y",
+            api_key_tag: "z",
+            base_url: null,
+            validated_at: "2026-10-01T00:00:00Z",
+            models_available: [],
+            is_active: true,
+          },
+        ],
+      };
     }
     if (sql.includes("insert into llm_calls")) return { rows: [{ id: "call-1" }] };
     return { rows: [] };

@@ -542,7 +542,6 @@ const DEBITO_CONHECIDO: readonly Excecao[] = [
   "ai_invocations",
   "ai_knowledge_sources",
   "ai_knowledge_versions",
-  "ai_purpose_bindings",
   "ai_router_members",
   "api_audit_log",
   "api_tokens",

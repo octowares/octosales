@@ -34,19 +34,19 @@ describe("seletor de modelo mostra por que a lista não veio", () => {
     renderizar("openai-assinatura");
 
     const aviso = await screen.findByRole("alert");
-    expect(aviso.textContent).toContain("A conta continua conectada");
+    expect(aviso.textContent).toContain("Admin › IA Global");
     expect(aviso.textContent).toContain("(http_403)");
     expect(screen.getByRole("textbox", { name: "Modelo" })).toBeTruthy();
   });
 
-  it("409 da assinatura: pede para conectar em IA › Credenciais", async () => {
+  it("409 da assinatura: orienta a falar com o administrador em Admin › IA Global", async () => {
     vi.mocked(apiClient.get).mockRejectedValue(
       new ApiError(409, "credential_invalid", undefined, "req-2", "frase do servidor"),
     );
     renderizar("openai-assinatura");
 
     const aviso = await screen.findByRole("alert");
-    expect(aviso.textContent).toContain("Conecte a assinatura do ChatGPT em IA › Credenciais");
+    expect(aviso.textContent).toContain("Admin › IA Global");
   });
 
   it("falha de outro provedor: avisa sem falar de assinatura", async () => {

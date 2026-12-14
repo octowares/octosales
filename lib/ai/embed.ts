@@ -17,7 +17,7 @@
 
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createOpenAI } from "@ai-sdk/openai";
-import { embed, embedMany } from "ai";
+import { createGateway, embed, embedMany } from "ai";
 
 import {
   DIMENSOES_DO_EMBEDDING,
@@ -114,7 +114,12 @@ async function prepararEmbedding(opts: EmbedOptions) {
   // devolve `GatewayRateLimitError`. OpenAI direto usa id sem prefixo; OpenRouter
   // recebe o slug completo que a API de embeddings dela exige.
   const resolvido = chave.viaGateway
-    ? modelId
+    ? chave.apiKey
+      ? createGateway({
+          apiKey: chave.apiKey,
+          ...(chave.baseUrl ? { baseURL: chave.baseUrl } : {}),
+        }).textEmbeddingModel(modelId)
+      : modelId
     : chave.provedor === "google"
       ? createGoogleGenerativeAI({ apiKey: chave.apiKey ?? "" }).embeddingModel(
           modelId.replace(/^google\//, ""),

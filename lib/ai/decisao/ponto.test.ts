@@ -30,7 +30,7 @@ vi.mock("@/lib/supabase/admin", () => ({
     from: (tabela: string) => {
       banco.chamadas.push(["from", tabela]);
       const chain: Record<string, unknown> = {};
-      for (const metodo of ["select", "eq", "not", "order", "limit"]) {
+      for (const metodo of ["select", "eq", "not", "in", "is", "order", "limit"]) {
         chain[metodo] = (...args: unknown[]) => {
           banco.chamadas.push([metodo, ...args]);
           return chain;
@@ -39,7 +39,9 @@ vi.mock("@/lib/supabase/admin", () => ({
       chain.maybeSingle = async () =>
         tabela === "organizations"
           ? { data: banco.settings === null ? null : { settings: banco.settings }, error: null }
-          : { data: banco.linha, error: banco.erro };
+          : tabela === "platform_ai_defaults"
+            ? { data: null, error: null }
+            : { data: banco.linha, error: banco.erro };
       return chain;
     },
   }),
@@ -238,7 +240,7 @@ describe("chaveDaOrganizacao — a chave do Jev daquela empresa, e só dela", ()
       );
       expect(r.ok === false && r.motivo).toBe("sem_credencial");
       expect(fetchImpl).not.toHaveBeenCalled();
-      expect(banco.chamadas).not.toContainEqual(["from", "ai_provider_credentials"]);
+      expect(banco.chamadas).not.toContainEqual(["from", "platform_ai_credentials"]);
     });
 
     /**
@@ -260,7 +262,7 @@ describe("chaveDaOrganizacao — a chave do Jev daquela empresa, e só dela", ()
       );
       expect(r.ok === false && r.motivo).toBe("sem_credencial");
       expect(fetchImpl).not.toHaveBeenCalled();
-      expect(banco.chamadas).not.toContainEqual(["from", "ai_provider_credentials"]);
+      expect(banco.chamadas).not.toContainEqual(["from", "platform_ai_credentials"]);
 
       banco.settings = LIGADO;
       fetchImpl.mockResolvedValue(ok({ ...CORPO_OK, answers: { ...CORPO_OK.answers, humano: { type: "noul", noul: 0.2 } } }));
@@ -295,7 +297,7 @@ describe("chaveDaOrganizacao — a chave do Jev daquela empresa, e só dela", ()
         const r = await decidirNoPonto({ organizationId: ORG, estado: "x", perguntas: PEDIDOS }, { fetchImpl });
         expect(r.ok === false && r.motivo).toBe("sem_credencial");
         expect(fetchImpl).not.toHaveBeenCalled();
-        expect(banco.chamadas).not.toContainEqual(["from", "ai_provider_credentials"]);
+        expect(banco.chamadas).not.toContainEqual(["from", "platform_ai_credentials"]);
       });
 
       it("as duas rodando (novas, observando): a chave sai (controle)", async () => {
@@ -332,15 +334,13 @@ describe("chaveDaOrganizacao — a chave do Jev daquela empresa, e só dela", ()
     });
   });
 
-  it("lê a credencial typesafe ATIVA e VALIDADA mais recente, filtrando a organização", async () => {
+  it("lê a credencial typesafe ATIVA e VALIDADA mais recente da plataforma (global)", async () => {
     banco.linha = { api_key_encrypted: "cifra", api_key_iv: "iv", api_key_tag: "tag" };
     const chave = await chaveDaOrganizacao(ORG, PONTO_DO_CLIMA);
 
     expect(chave).toBe("decifrada:cifra");
-    expect(banco.chamadas).toContainEqual(["from", "ai_provider_credentials"]);
-    // Service role passa por cima da RLS: sem este filtro, a chave de outra
-    // empresa pagaria a conta desta.
-    expect(banco.chamadas).toContainEqual(["eq", "organization_id", ORG]);
+    expect(banco.chamadas).toContainEqual(["from", "platform_ai_credentials"]);
+    expect(banco.chamadas).not.toContainEqual(["eq", "organization_id", ORG]);
     expect(banco.chamadas).toContainEqual(["eq", "provider", "typesafe"]);
     expect(banco.chamadas).toContainEqual(["eq", "is_active", true]);
     expect(banco.chamadas).toContainEqual(["not", "validated_at", "is", null]);
@@ -364,7 +364,7 @@ describe("chaveDaOrganizacao — a chave do Jev daquela empresa, e só dela", ()
     expect(await chaveDaOrganizacao(ORG, PONTO_DO_CLIMA)).toBeNull();
     expect(avisos).toHaveLength(1);
     expect(JSON.stringify(avisos[0])).not.toContain("apikey_segredo");
-    expect(avisos[0]![1].erro).toBe("DecryptError");
+    expect(avisos[0]![1].err).toBe("DecryptError");
   });
 
   it("é o caminho padrão do ponto: a chave decifrada chega ao fornecedor", async () => {
@@ -395,7 +395,7 @@ describe("chaveDaOrganizacao — a chave do Jev daquela empresa, e só dela", ()
       expect(await chaveDaOrganizacao(ORG, PONTO_DO_CLIMA)).toBeNull();
       // Desligado é configuração, não incidente: sem rastro, e sem ler a credencial.
       expect(avisos).toEqual([]);
-      expect(banco.chamadas).not.toContainEqual(["from", "ai_provider_credentials"]);
+      expect(banco.chamadas).not.toContainEqual(["from", "platform_ai_credentials"]);
     });
 
     it("o interruptor lido é o DESTA organização", async () => {

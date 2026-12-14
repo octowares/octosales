@@ -199,7 +199,7 @@ export const ROTEADOR_SOB_DEMANDA = "O Jev escolhe primeiro. A IA de sempre só 
  * DEC-012): a mesma frase na recusa do PATCH e no cartão.
  */
 export const ROTEADOR_SOB_DEMANDA_SEM_IA =
-  "Sem a sua IA de sempre, o Jev não escolhe o agente sozinho: é ela que cobre quando ele falha ou fica em dúvida. Cadastre uma chave de IA em Agentes IA › Credenciais para usar este modo. Até lá, vale a comparação.";
+  "Sem a IA principal disponível, o Jev não escolhe o agente sozinho: ela cobre quando ele falha ou fica em dúvida. Peça ao administrador da plataforma para configurar um provedor em Admin › IA Global.";
 
 export const TAREFA_DO_ROTEADOR = {
   id: "roteador",

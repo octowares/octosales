@@ -34,7 +34,9 @@ vi.mock("@/lib/supabase/admin", () => ({
     from: (table: string) => {
       const rows =
         {
-          ai_purpose_bindings: state.bindings,
+          platform_ai_bindings: state.bindings,
+          platform_ai_defaults: [],
+          cobranca_assinaturas: [],
           organizations: state.organizations,
           ai_knowledge_versions: state.versions,
         }[table] ?? state.credentials;
@@ -46,6 +48,15 @@ vi.mock("@/lib/supabase/admin", () => ({
           filters.push((row: Record<string, unknown>) => row[column] === value);
           return query;
         },
+        in: (column: string, values: unknown[]) => {
+          filters.push((row: Record<string, unknown>) => values.includes(row[column]));
+          return query;
+        },
+        is: (column: string, value: unknown) => {
+          filters.push((row: Record<string, unknown>) => (row[column] ?? null) === value);
+          return query;
+        },
+        or: () => query,
         not: (column: string, _operator: string, value: unknown) => {
           filters.push((row: Record<string, unknown>) => row[column] !== value);
           return query;
@@ -101,11 +112,8 @@ beforeEach(() => {
 });
 
 describe("resolverChaveDeEmbedding", () => {
-  it("credencial OpenRouter validada serve à indexação e à consulta da própria organização", async () => {
-    state.credentials = [
-      credential({ organization_id: "outra-org", api_key_encrypted: "chave-alheia" }),
-      credential({}),
-    ];
+  it("credencial OpenRouter validada da plataforma serve à indexação e à consulta das organizações", async () => {
+    state.credentials = [credential({})];
 
     const indexar = await resolverChaveDeEmbedding("org-1", "embedding_indexar");
     const consultar = await resolverChaveDeEmbedding("org-1", "embedding_consultar");
@@ -118,7 +126,7 @@ describe("resolverChaveDeEmbedding", () => {
         origem: "credencial_da_organizacao",
       });
     }
-    expect(await resolverChaveDeEmbedding("outra-org")).toMatchObject({ apiKey: "chave-alheia" });
+    expect(await resolverChaveDeEmbedding("outra-org")).toMatchObject({ apiKey: "chave-ficticia-openrouter" });
   });
 
   it("preserva a precedência da credencial OpenAI existente", async () => {
@@ -191,8 +199,9 @@ describe("resolverChaveDeEmbedding", () => {
   it("binding explícito de OpenRouter usa a própria credencial e o modelo permanece fixo", async () => {
     state.bindings = [
       {
-        organization_id: "org-1",
+        plan_id: null,
         purpose: "embedding_indexar",
+        provider: "openrouter",
         is_enabled: true,
         credential_id: "cred-1",
         model_id: "openai/text-embedding-3-small",
@@ -212,8 +221,9 @@ describe("resolverChaveDeEmbedding", () => {
   it("binding explícito para uma credencial do Google: provedor google, sem base_url", async () => {
     state.bindings = [
       {
-        organization_id: "org-1",
+        plan_id: null,
         purpose: "embedding_consultar",
+        provider: "google",
         is_enabled: true,
         credential_id: "cred-google",
         model_id: "google/gemini-embedding-001",
@@ -371,8 +381,9 @@ describe("a família da base não muda porque uma credencial apareceu ou sumiu",
     state.credentials = [google(), openai()];
     state.bindings = [
       {
-        organization_id: "org-1",
+        plan_id: null,
         purpose: "embedding_indexar",
+        provider: "google",
         is_enabled: true,
         credential_id: "cred-google",
         model_id: "google/gemini-embedding-001",

@@ -26,7 +26,6 @@ import { useT } from "@/hooks/i18n/useT";
  * diálogo ANTES de trocar, nunca num toast depois.
  */
 import { useState } from "react";
-import Link from "next/link";
 import { KeyRound, CheckCircle2, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 
@@ -42,8 +41,6 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { apiClient } from "@/lib/api/client";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import type { ProvedorDaBase } from "@/lib/ai/embeddings/chave";
@@ -51,71 +48,17 @@ import type { EstadoDaChave } from "@/lib/ai/embeddings/estado";
 
 export type { EstadoDaChave };
 
-type ProvedorDaChave = "openai" | "openrouter" | "google";
-
 const NOME_DO_PROVEDOR: Record<ProvedorDaBase, string> = { openai: "OpenAI", google: "Google" };
-
-const ONDE_PEGAR: Record<ProvedorDaChave, { url: string; texto: string; placeholder: string }> = {
-  openai: {
-    url: "https://platform.openai.com/api-keys",
-    texto: "platform.openai.com/api-keys",
-    placeholder: "sk-…",
-  },
-  openrouter: { url: "https://openrouter.ai/keys", texto: "openrouter.ai/keys", placeholder: "sk-or-…" },
-  google: {
-    url: "https://aistudio.google.com/apikey",
-    texto: "aistudio.google.com/apikey",
-    placeholder: "AIza…",
-  },
-};
 
 interface Props {
   estado: EstadoDaChave;
-  /** Chamado depois de cadastrar uma chave, para a tela recarregar o estado. */
+  /** Chamado depois de trocar o provedor de base, para a tela recarregar o estado. */
   onChaveCadastrada: () => void;
 }
 
 export function ChaveDeConhecimento({ estado, onChaveCadastrada }: Props) {
   const t = useT();
-  const [abrindo, setAbrindo] = useState(false);
-  // A base já tem família e a chave dela sumiu: o cadastro começa nela.
   const semChave = estado.familia_sem_chave;
-  const [provedor, setProvedor] = useState<ProvedorDaChave>(semChave ?? "openai");
-  const [rotulo, setRotulo] = useState("");
-  const [chave, setChave] = useState("");
-  const [enviando, setEnviando] = useState(false);
-  const nomeDaChave =
-    provedor === "openrouter"
-      ? t("Chave da OpenRouter")
-      : provedor === "google"
-        ? t("Chave do Google")
-        : t("Chave da OpenAI");
-
-  async function cadastrar() {
-    if (chave.trim().length < 8) {
-      toast.error(t("Cole a chave inteira antes de salvar."));
-      return;
-    }
-    setEnviando(true);
-    try {
-      await apiClient.post("/api/v1/ai/credentials", {
-        provider: provedor,
-        label: rotulo.trim() || nomeDaChave,
-        api_key: chave.trim(),
-      });
-      toast.success(t("Chave salva. Estamos conferindo com o provedor — leva alguns segundos."));
-      setChave("");
-      setAbrindo(false);
-      // Quem recarrega até a validação voltar é o `refetchInterval` do hook: a
-      // resposta do POST vem ANTES da confirmação com o provedor, e chamar isto
-      // uma vez só deixaria a tela parada no aviso.
-      onChaveCadastrada();
-    } catch (err) {
-      showApiError(err);
-    } finally {
-      setEnviando(false);
-    }
-  }
 
   // A chave existe e ainda não serve: a validação com o provedor está em curso.
   // Sem dizer isto, a tela repete "falta uma chave" para quem acabou de colar
@@ -191,14 +134,11 @@ export function ChaveDeConhecimento({ estado, onChaveCadastrada }: Props) {
           </h3>
           <p className="text-xs text-text-muted">
             {semChave
-              ? // Falha aberta na informação: outra chave cadastrada NÃO assume
-                // sozinha — perguntar com outro modelo não acharia nada do que
-                // já foi preparado. Quem troca é a pessoa, e a troca refaz a base.
-                t(
-                  "O agente não consegue consultar o material até isso ser resolvido. Chaves de outro provedor não são usadas sozinhas: o material já preparado só é encontrado com o mesmo provedor. Cadastre a chave de novo ou troque o provedor, o que refaz a base.",
+              ? t(
+                  "O agente não consegue consultar o material até isso ser resolvido. Chaves de outro provedor não são usadas sozinhas: o material já preparado só é encontrado com o mesmo provedor. Solicite ao administrador da plataforma que reative a chave global ou troque o provedor, o que refaz a base.",
                 )
               : t(
-                  "O material é preparado pela OpenAI (text-embedding-3-small, também pela OpenRouter) ou pelo Google (gemini-embedding-001). Sem uma dessas chaves, você pode cadastrar o documento, mas ele fica esperando para ser preparado.",
+                  "O material é preparado com as credenciais globais configuradas pelo operador da plataforma. Sem uma chave ativa, você pode cadastrar o documento, mas ele fica esperando até o administrador configurar o provedor.",
                 )}
           </p>
         </div>
@@ -210,123 +150,6 @@ export function ChaveDeConhecimento({ estado, onChaveCadastrada }: Props) {
           onTrocado={onChaveCadastrada}
         />
       ) : null}
-
-      {abrindo ? (
-        <div className="space-y-3">
-          <fieldset className="space-y-2">
-            <legend className="text-sm font-medium">{t("Provedor da chave de embedding")}</legend>
-            <div className="flex gap-4 text-sm">
-              <label className="flex items-center gap-2">
-                <input
-                  type="radio"
-                  name="embedding-provider"
-                  value="openai"
-                  checked={provedor === "openai"}
-                  onChange={() => setProvedor("openai")}
-                  disabled={enviando}
-                />
-                OpenAI
-              </label>
-              <label className="flex items-center gap-2">
-                <input
-                  type="radio"
-                  name="embedding-provider"
-                  value="openrouter"
-                  data-testid="conhecimento-provedor-openrouter"
-                  checked={provedor === "openrouter"}
-                  onChange={() => setProvedor("openrouter")}
-                  disabled={enviando}
-                />
-                OpenRouter
-              </label>
-              <label className="flex items-center gap-2">
-                <input
-                  type="radio"
-                  name="embedding-provider"
-                  value="google"
-                  data-testid="conhecimento-provedor-google"
-                  checked={provedor === "google"}
-                  onChange={() => setProvedor("google")}
-                  disabled={enviando}
-                />
-                Google
-              </label>
-            </div>
-            <p className="text-xs text-text-muted">
-              {t("O texto dos materiais é enviado ao provedor escolhido para preparar a busca.")}
-            </p>
-          </fieldset>
-          <div className="space-y-1">
-            <Label htmlFor="chave-rotulo">{t("Como você quer chamar esta chave")}</Label>
-            <Input
-              id="chave-rotulo"
-              value={rotulo}
-              onChange={(e) => setRotulo(e.target.value)}
-              placeholder={nomeDaChave}
-              disabled={enviando}
-            />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="chave-valor">{nomeDaChave}</Label>
-            <Input
-              id="chave-valor"
-              data-testid="conhecimento-chave-input"
-              type="password"
-              placeholder={ONDE_PEGAR[provedor].placeholder}
-              value={chave}
-              onChange={(e) => setChave(e.target.value)}
-              disabled={enviando}
-              autoComplete="off"
-            />
-            <p className="text-xs text-text-muted">
-              {t("Você pega em")}{" "}
-              <a
-                href={ONDE_PEGAR[provedor].url}
-                target="_blank"
-                rel="noreferrer"
-                className="font-medium text-foreground underline underline-offset-4"
-              >
-                {ONDE_PEGAR[provedor].texto}
-              </a>
-              . {t("Ela é guardada cifrada e nunca aparece de volta na tela.")}
-            </p>
-          </div>
-          <div className="flex gap-2">
-            <Button
-              size="sm"
-              onClick={cadastrar}
-              disabled={enviando}
-              data-testid="conhecimento-chave-salvar"
-            >
-              {enviando ? t("Salvando…") : t("Salvar chave")}
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => setAbrindo(false)} disabled={enviando}>
-              {t("Cancelar")}
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => setAbrindo(true)}
-            data-testid="conhecimento-cadastrar-chave"
-          >
-            <KeyRound className="mr-2 h-3.5 w-3.5" aria-hidden />
-            {t("Cadastrar a chave aqui")}
-          </Button>
-          <span className="text-xs text-text-muted">
-            {t("ou veja todas em")}{" "}
-            <Link
-              href="/app/ai/credentials"
-              className="font-medium text-foreground underline underline-offset-4"
-            >
-              {t("IA › Credenciais")}
-            </Link>
-          </span>
-        </div>
-      )}
     </Card>
   );
 }
@@ -397,14 +220,7 @@ function TrocaDeProvedor({
         </Button>
       ) : atual === "openai" ? (
         <span>
-          {t("Para usar o Google, cadastre a chave dele em")}{" "}
-          <Link
-            href="/app/ai/credentials"
-            className="font-medium text-foreground underline underline-offset-4"
-          >
-            {t("IA › Credenciais")}
-          </Link>
-          .
+          {t("Para usar o Google, solicite ao administrador da plataforma que configure a chave global do Google.")}
         </span>
       ) : null}
       <AlertDialog open={aberto} onOpenChange={(v) => !trocando && setAberto(v)}>

@@ -25,8 +25,10 @@ export interface RetratoDaInstalacao {
      * cadastrar de novo o que já está lá.
      */
     chaveEmVerificacao: boolean;
-    /** `id` para quem precisa DECIFRÁ-LA (a prova de saldo). O resto é só rótulo. */
-    chaveDaOrg: { id: string; label: string; final: string } | null;
+    /** Credencial global ativa quando configurada pela plataforma. */
+    chaveDaPlataforma?: { id: string; label: string; final: string } | null;
+    /** Mantido apenas em null por compatibilidade após retirada do BYOK por org. */
+    chaveDaOrg: null;
     modeloCurado: string | null;
     prontaParaPublicar: boolean;
   };
@@ -45,6 +47,8 @@ export function provedorDaOrg(settings: unknown): string {
 export interface DependenciasDoRetrato {
   /** Client com a sessão do usuário — o RLS faz o escopo. */
   supabase: SupabaseClient;
+  /** Client admin para leitura das credenciais globais da plataforma. */
+  adminSupabase?: SupabaseClient;
   orgId: string;
   /** Injetável para teste; em produção é o `process.env` do servidor. */
   ambiente?: FonteDeAmbiente;
@@ -84,10 +88,10 @@ export async function lerRetratoDaInstalacao(
   // A precedência não muda: só a VALIDADA vira `origemDaChave: "org"`, porque é
   // ela que `loadCredential` aceita e que o turno consegue usar. O que passa a
   // existir é a resposta honesta para o intervalo entre as duas coisas.
-  const { data: credenciais } = await supabase
-    .from("ai_provider_credentials")
+  const adminDb = deps.adminSupabase ?? supabase;
+  const { data: credenciais } = await adminDb
+    .from("platform_ai_credentials_safe")
     .select("id, label, api_key_last4, validated_at")
-    .eq("organization_id", orgId)
     .eq("provider", provider)
     .eq("is_active", true)
     .order("created_at", { ascending: false })
@@ -115,7 +119,7 @@ export async function lerRetratoDaInstalacao(
     .maybeSingle();
 
   const origemDaChave: RetratoDaInstalacao["inteligencia"]["origemDaChave"] = credencial
-    ? "org"
+    ? "instalacao"
     : ambiente.chavesDeProvedor[provider] === true
       ? "instalacao"
       : "nenhuma";
@@ -132,7 +136,8 @@ export async function lerRetratoDaInstalacao(
       rotulo: PROVEDOR_POR_ID.get(provider)?.rotulo ?? provider,
       origemDaChave,
       chaveEmVerificacao: emVerificacao,
-      chaveDaOrg: credencial
+      chaveDaOrg: null,
+      chaveDaPlataforma: credencial
         ? {
             id: credencial.id as string,
             label: credencial.label as string,

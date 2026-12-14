@@ -5,7 +5,6 @@ import { audit } from "@/lib/audit";
 import { createMcpAgentDraft } from "@/lib/ai/agents/create-draft";
 import { publishAgentVersion } from "@/lib/ai/agents/publish";
 import { escolherModeloDoProvedor } from "@/lib/ai/agents/escolher-modelo";
-import { listarModelosDaAssinaturaOuVazio } from "@/lib/ai/catalogo/modelos-da-assinatura";
 import { capacidadesPadraoDoOnboarding } from "@/lib/ai/agents/capacidades-padrao";
 import { versionCreateSchema } from "@/lib/ai/agents/validation";
 import { lockRouter, writeRouterMembers } from "@/lib/ai/agents/router-members";
@@ -69,92 +68,49 @@ Use as ferramentas disponíveis para registrar fatos e mover a oportunidade; nun
 export interface ModelChoice {
   provider: string;
   model: string;
-  credential_id: string | null;
   label: string;
 }
-/**
- * `oferece` é `provedorOferecido` (#2458): o modelo escolhido aqui vira o provedor
- * GRAVADO na versão do agente de prospecção, então a assinatura do ChatGPT com o
- * módulo `login_codex` desligado é PULADA e a escolha segue para o próximo
- * provedor utilizável. Pular, e não recusar, porque aqui ninguém pediu aquele
- * provedor: é uma escolha automática, e a próxima chave válida é a resposta que
- * a pessoa esperaria.
- */
+
 export async function resolveSetupModel(
   db: pg.PoolClient,
   orgId: string,
   channelId: string | null,
   oferece: (provider: string) => boolean,
 ): Promise<ModelChoice> {
-  let modelosDaAssinatura:
-    | Awaited<ReturnType<typeof listarModelosDaAssinaturaOuVazio>>
-    | null = null;
-  const catalogoDaAssinatura = async () => {
-    modelosDaAssinatura ??= await listarModelosDaAssinaturaOuVazio(orgId);
-    return modelosDaAssinatura;
-  };
   const published = await db.query(
-    `select v.provider,v.model,v.credential_id,m.display_name,m.supports_tools from ai_agents a
+    `select v.provider,v.model,m.display_name,m.supports_tools from ai_agents a
      join ai_agent_versions v on v.organization_id=a.organization_id and v.id=a.published_version_id
      left join ai_models m on m.provider=v.provider and m.model_id=v.model and m.deprecated_at is null
-     left join ai_provider_credentials c on c.organization_id=a.organization_id and c.id=v.credential_id and c.provider=v.provider
      where a.organization_id=$1 and a.archived_at is null and a.paused_at is null and v.status='published'
-     and (v.credential_id is null or (c.is_active and c.validated_at is not null))
      order by (v.channel_session_id=$2) desc,a.priority desc,a.created_at`,
     [orgId, channelId],
   );
+  const { rows: platformCreds } = await db.query<{ id: string; provider: string }>(
+    `select id, provider from public.platform_ai_credentials
+      where is_active = true and validated_at is not null
+      order by created_at desc, id`,
+  );
+  const credProviders = new Set(platformCreds.map((c) => c.provider));
+  const temChaveDoProvedor = (p: string) => credProviders.has(p) || Boolean(chaveDePlataforma(p));
+
   for (const row of published.rows) {
-    if (
-      !PROVIDERS.includes(row.provider) ||
-      !oferece(row.provider) ||
-      (!row.credential_id && !chaveDePlataforma(row.provider))
-    ) {
+    if (!PROVIDERS.includes(row.provider) || !oferece(row.provider) || !temChaveDoProvedor(row.provider)) {
       continue;
     }
-    const modeloDaAssinatura =
-      row.provider === "openai-assinatura"
-        ? (await catalogoDaAssinatura()).find((m) => m.model_id === row.model)
-        : null;
-    const temFerramentas =
-      row.provider === "openai-assinatura"
-        ? modeloDaAssinatura?.supports_tools === true
-        : row.supports_tools === true;
-    if (temFerramentas) {
+    if (row.supports_tools === true) {
       return {
         provider: row.provider,
         model: row.model,
-        credential_id: row.credential_id,
         label: `${row.provider} · ${row.display_name ?? row.model}`,
       };
     }
   }
   const org = await db.query("select settings from organizations where id=$1", [orgId]);
-  const credentials = await db.query(
-    "select id,provider from ai_provider_credentials where organization_id=$1 and is_active and validated_at is not null order by created_at,id",
-    [orgId],
-  );
   const preferred = org.rows[0]?.settings?.llm?.provider;
-  const providers = [
-    ...new Set([preferred, ...credentials.rows.map((c) => c.provider), ...PROVIDERS]),
-  ];
+  const providers = [...new Set([preferred, ...credProviders, ...PROVIDERS])];
   for (const provider of providers) {
     if (!PROVIDERS.includes(provider) || !oferece(provider)) continue;
-    const credential = credentials.rows.find((c) => c.provider === provider);
-    if (!credential && !chaveDePlataforma(provider)) continue;
-    if (provider === "openai-assinatura") {
-      const models = await catalogoDaAssinatura();
-      const selected = escolherModeloDoProvedor(models);
-      if (selected.escolhido) {
-        const model = models.find((m) => m.model_id === selected.modelId);
-        return {
-          provider,
-          model: selected.modelId,
-          credential_id: credential?.id ?? null,
-          label: `${provider} · ${model?.display_name ?? selected.modelId}`,
-        };
-      }
-      continue;
-    }
+    if (!temChaveDoProvedor(provider)) continue;
     const models = await db.query(
       "select model_id,display_name,is_default_for_provider,supports_tools,input_price_per_million_cents,output_price_per_million_cents from ai_models where provider=$1 and deprecated_at is null",
       [provider],
@@ -164,12 +120,11 @@ export async function resolveSetupModel(
       return {
         provider,
         model: selected.modelId,
-        credential_id: credential?.id ?? null,
         label: `${provider} · ${models.rows.find((m) => m.model_id === selected.modelId)?.display_name ?? selected.modelId}`,
       };
   }
   throw new AgentSetupError(
-    "Configure uma chave de IA válida e um modelo com ferramentas em Agente de IA → Provedores.",
+    "Nenhuma chave global de IA configurada no servidor (Agente de IA / Admin).",
   );
 }
 
@@ -378,7 +333,6 @@ export async function setupProspectingAgent(
         system_prompt: prospectingAgentPrompt(input, await idiomaDaOrganizacao(db, context.orgId)),
         provider: model.provider,
         model: model.model,
-        credential_id: model.credential_id,
         channel_session_id: input.channel_session_id,
         tool_ids: [
           ...capacidadesPadraoDoOnboarding().filter((id) =>

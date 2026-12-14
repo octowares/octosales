@@ -49,7 +49,6 @@ const VERSAO_B = "dddddddd-2222-4000-8000-000000000002";
 const FONTE_A = "dddddddd-3333-4000-8000-000000000001";
 const FONTE_B = "dddddddd-3333-4000-8000-000000000002";
 const KBV_LEGADA = "dddddddd-4444-4000-8000-000000000001";
-const CRED = "dddddddd-5555-4000-8000-000000000001";
 
 /** Vetor determinístico de 1536 dims — o mesmo para tudo, porque o que se mede
  *  aqui é o RECORTE (quais linhas voltam), não o ranking. */
@@ -57,12 +56,6 @@ const VETOR = `(select array_fill(0.1::real, array[1536])::vector)`;
 
 function seedAcervo(): void {
   sql(`
-    insert into public.ai_provider_credentials
-      (id, organization_id, provider, label, api_key_encrypted, api_key_iv, api_key_tag, api_key_last4, validated_at)
-      values ('${CRED}', '${GOV_ORG}', 'openai', 'Chave do acervo',
-              '\\x01'::bytea, '\\x02'::bytea, '\\x03'::bytea, '4242', now())
-      on conflict do nothing;
-
     insert into public.ai_agents (id, organization_id, name, system_prompt, kind, is_default)
       values ('${AGENTE_A}', '${GOV_ORG}', 'Acervo A', 'p', 'mcp_agent', false),
              ('${AGENTE_B}', '${GOV_ORG}', 'Acervo B', 'p', 'mcp_agent', false)
@@ -95,11 +88,11 @@ function seedAcervo(): void {
 
     insert into public.ai_agent_versions
       (id, organization_id, agent_id, version_number, system_prompt, provider, model,
-       credential_id, channel_session_id, status, knowledge_source_ids)
+       channel_session_id, status, knowledge_source_ids)
       values ('${VERSAO_A}', '${GOV_ORG}', '${AGENTE_A}', 1, 'p', 'openai', 'gpt-5-mini',
-              '${CRED}', '${GOV_SESSION}', 'draft', array['${FONTE_A}']::uuid[]),
+              '${GOV_SESSION}', 'draft', array['${FONTE_A}']::uuid[]),
              ('${VERSAO_B}', '${GOV_ORG}', '${AGENTE_B}', 1, 'p', 'openai', 'gpt-5-mini',
-              '${CRED}', '${GOV_SESSION}', 'draft', array['${FONTE_B}']::uuid[])
+              '${GOV_SESSION}', 'draft', array['${FONTE_B}']::uuid[])
       on conflict do nothing;
   `);
 }

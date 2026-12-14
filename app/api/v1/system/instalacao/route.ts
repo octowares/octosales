@@ -16,7 +16,7 @@
  */
 import type { NextRequest } from "next/server";
 
-import { fail, ok } from "@/lib/api/wrappers";
+import { ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -53,6 +53,7 @@ export async function GET(req: NextRequest) {
   const supabase = await createClient();
   const retrato = await lerRetratoDaInstalacao({
     supabase,
+    adminSupabase: createAdminClient(),
     orgId: org.orgId,
     contarCanais: () => contarCanaisDaOrg(org.orgId),
   });
@@ -95,10 +96,10 @@ export async function GET(req: NextRequest) {
   // A cadastrada vive cifrada e é decifrada aqui, em memória, pelo mesmo caminho
   // que o runtime usa; a da instalação o próprio processo já tem em mãos.
   let apiKey = "";
-  const daOrg = retrato.inteligencia.chaveDaOrg;
-  if (daOrg) {
+  const daPlataforma = retrato.inteligencia.chaveDaPlataforma;
+  if (daPlataforma) {
     try {
-      apiKey = (await loadCredential(daOrg.id, org.orgId)).apiKey;
+      apiKey = (await loadCredential(daPlataforma.id)).apiKey;
     } catch (err) {
       // ⚠️ "AINDA NÃO VALIDADA" NÃO É "NÃO DEU CERTO", e colapsar as duas manda a
       // pessoa desconfiar de uma chave que está certa. `loadCredential` recusa
@@ -133,8 +134,11 @@ export async function GET(req: NextRequest) {
 
 function chaveDoAmbiente(provider: string): string {
   return (
-    { anthropic: "ANTHROPIC_API_KEY", openai: "OPENAI_API_KEY", openrouter: "OPENROUTER_API_KEY" }[
-      provider
-    ] ?? "__inexistente__"
+    {
+      vercel_ai_gateway: "AI_GATEWAY_API_KEY",
+      anthropic: "ANTHROPIC_API_KEY",
+      openai: "OPENAI_API_KEY",
+      openrouter: "OPENROUTER_API_KEY",
+    }[provider] ?? "__inexistente__"
   );
 }

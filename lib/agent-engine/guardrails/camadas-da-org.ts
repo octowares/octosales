@@ -34,6 +34,7 @@
  * de não cair.
  */
 import type pg from 'pg';
+import { lerPadroesDaPlataforma } from '@/lib/ai/plataforma/padroes';
 
 /**
  * O vocabulário vive AQUI, não num CHECK do banco.
@@ -97,11 +98,19 @@ export function camadaLigada(escolhaDaOrg: boolean | null, padraoDoAmbiente: boo
  */
 export async function lerCamadasDaOrg(db: pg.Pool, organizationId: string): Promise<EscolhaDeCamadas> {
   try {
-    const { rows } = await db.query<{ layer: string; enabled: boolean }>(
-      `select layer, enabled from org_guardrail_layers where organization_id = $1`,
-      [organizationId],
-    );
-    return escolhaDasLinhas(rows);
+    const [{ rows }, padroes] = await Promise.all([
+      db.query<{ layer: string; enabled: boolean }>(
+        `select layer, enabled from org_guardrail_layers where organization_id = $1`,
+        [organizationId],
+      ),
+      lerPadroesDaPlataforma({ pool: db }).catch(() => null),
+    ]);
+    const escolha = escolhaDasLinhas(rows);
+    return {
+      promessa_semantica: escolha.promessa_semantica ?? padroes?.guardrail_promessa_semantica ?? null,
+      jailbreak: escolha.jailbreak ?? padroes?.guardrail_jailbreak ?? null,
+      afirmacao_clinica: escolha.afirmacao_clinica ?? padroes?.guardrail_afirmacao_clinica ?? null,
+    };
   } catch {
     return { ...SEM_ESCOLHA };
   }

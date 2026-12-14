@@ -5,8 +5,8 @@ import { ROLE_RANK } from "@/lib/auth/types";
 import { listSelectableChannels } from "@/lib/channels/selectable";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { idsDosProvedoresOferecidos } from "@/lib/ai/pontos/provedores-oferecidos";
-import type { CredentialRow } from "@/hooks/ai/useCredentials";
+import { resolverBindingParaOrg } from "@/lib/ai/plataforma/bindings";
+import { listarProvedoresAtivosDaPlataforma } from "@/lib/ai/plataforma/credenciais";
 
 import { lerAmbiente } from "@/lib/instalacao/ambiente";
 import { fusoUtilizavel } from "@/lib/tempo/fusos";
@@ -16,22 +16,16 @@ import { AgentForm } from "../[id]/_components/AgentForm";
 
 export const dynamic = "force-dynamic";
 
-const CREDENTIAL_COLUMNS =
-  "id, organization_id, provider, label, api_key_last4, validated_at, validation_error, models_available, is_active, created_by, created_at, updated_at";
-
-/**
- * Os provedores cuja chave veio na INSTALAÇÃO (`.env`), não da tela de
- * Credenciais.
- *
- * Sai de `lerAmbiente`, a mesma leitura que o retrato da instalação usa — uma
- * segunda lista de nomes de variável divergiria no dia em que um provedor novo
- * entrasse.
- */
-function provedoresDaInstalacao(): string[] {
-  const a = lerAmbiente();
-  return Object.entries(a.chavesDeProvedor)
-    .filter(([, tem]) => tem)
-    .map(([id]) => id);
+async function provedoresComChaveGlobal(admin: ReturnType<typeof createAdminClient>): Promise<string[]> {
+  const [daPlataforma, doAmbiente] = await Promise.all([
+    listarProvedoresAtivosDaPlataforma(admin).catch(() => []),
+    Promise.resolve(
+      Object.entries(lerAmbiente().chavesDeProvedor)
+        .filter(([, tem]) => tem)
+        .map(([id]) => id),
+    ),
+  ]);
+  return [...new Set([...daPlataforma, ...doAmbiente])];
 }
 
 export default async function NewAgentPage() {
@@ -43,33 +37,28 @@ export default async function NewAgentPage() {
   }
 
   const supabase = await createClient();
-  const [orgRes, credentialsRes, channelSessions] = await Promise.all([
-    // O provedor que a organização JÁ usa: sem ele, o agente novo nascia
-    // `anthropic` e o formulário pedia "Cadastrar credencial anthropic" para
-    // quem só tem chave da OpenAI.
+  const admin = createAdminClient();
+  const [orgRes, binding, channelSessions, provedoresDaInstalacao, skills] = await Promise.all([
     supabase.from("organizations").select("settings").eq("id", activeOrg.orgId).maybeSingle(),
-    supabase
-      .from("ai_provider_credentials_safe")
-      .select(CREDENTIAL_COLUMNS)
-      .eq("organization_id", activeOrg.orgId),
+    resolverBindingParaOrg({ admin, organizationId: activeOrg.orgId, purpose: "agent_turn" }),
     listSelectableChannels(supabase, activeOrg.orgId),
+    provedoresComChaveGlobal(admin),
+    skillsDisponiveis(admin, activeOrg.orgId),
   ]);
 
-  const credentials = (credentialsRes.data ?? []) as CredentialRow[];
   const llmDaOrg = (
-    orgRes.data?.settings as { llm?: { provider?: string } } | null
+    orgRes.data?.settings as { llm?: { provider?: string; default_model?: string } } | null
   )?.llm;
 
   return (
     <div className="flex h-full flex-col gap-6 p-6">
       <AgentForm
         mode="create"
-        credentials={credentials}
-        provedoresDaInstalacao={provedoresDaInstalacao()}
-        provedoresOferecidos={await idsDosProvedoresOferecidos(createAdminClient())}
-        provedorPadrao={llmDaOrg?.provider}
+        provedoresDaInstalacao={provedoresDaInstalacao}
+        provedorPadrao={binding?.binding.provider ?? llmDaOrg?.provider}
+        modeloPadrao={binding?.binding.model_id ?? llmDaOrg?.default_model}
         channelSessions={channelSessions}
-        skills={await skillsDisponiveis(createAdminClient(), activeOrg.orgId)}
+        skills={skills}
         organizationTimezone={fusoUtilizavel(activeOrg.timezone)}
       />
     </div>

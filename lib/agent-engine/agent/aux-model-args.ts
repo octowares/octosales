@@ -37,7 +37,6 @@ import type { LlmResolveOverride } from "../edge/llm/credentials";
 export interface AgenteParaAux {
   model?: string | undefined;
   provider: string;
-  credentialId: string | null;
 }
 
 export interface AuxModelArgs {
@@ -54,8 +53,6 @@ export function auxModelArgs(
   if (agentModel === undefined) return {};
   return {
     model: agentModel,
-    ...(agente !== null
-      ? { llmOverride: { provider: agente.provider, credentialId: agente.credentialId } }
-      : {}),
+    ...(agente !== null ? { llmOverride: { provider: agente.provider } } : {}),
   };
 }

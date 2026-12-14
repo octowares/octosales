@@ -63,8 +63,6 @@ const FATIA: ReadonlyArray<readonly [string, string]> = [
   ["ai_faq_items", "tenant_isolation_ai_faq_items"],
   ["ai_knowledge_sources", "tenant_isolation_ai_knowledge_sources"],
   ["ai_knowledge_versions", "tenant_isolation_ai_kbv"],
-  ["ai_provider_credentials", "tenant_isolation_ai_provider_credentials"],
-  ["ai_purpose_bindings", "tenant_isolation_ai_purpose_bindings"],
   ["ai_router_members", "tenant_isolation_ai_router_members"],
   ["ai_routers", "tenant_isolation_ai_routers"],
 ];
@@ -78,8 +76,6 @@ const LEITURA_ANTIGA: Record<string, string> = {
   ai_faq_items: "organization_id in (select public.fn_user_org_ids())",
   ai_knowledge_sources: "organization_id in (select public.fn_user_org_ids()) or public.fn_is_platform_admin()",
   ai_knowledge_versions: "organization_id in (select public.fn_user_org_ids()) or public.fn_is_platform_admin()",
-  ai_provider_credentials: "organization_id in (select public.fn_user_org_ids())",
-  ai_purpose_bindings: "organization_id in (select public.fn_user_org_ids())",
   ai_router_members: "organization_id in (select public.fn_user_org_ids())",
   ai_routers: "organization_id in (select public.fn_user_org_ids())",
 };
@@ -93,8 +89,6 @@ const ESCRITA_ANTIGA: Record<string, string> = {
   ai_faq_items: "(organization_id in (select public.fn_user_org_ids()) and public.fn_role_at_least(organization_id, 'manager'))",
   ai_knowledge_sources: "(organization_id in (select public.fn_user_org_ids()) and public.fn_role_at_least(organization_id, 'manager')) or public.fn_is_platform_admin_full()",
   ai_knowledge_versions: "(organization_id in (select public.fn_user_org_ids()) and public.fn_role_at_least(organization_id, 'admin')) or public.fn_is_platform_admin_full()",
-  ai_provider_credentials: "(organization_id in (select public.fn_user_org_ids()) and public.fn_role_at_least(organization_id, 'admin'))",
-  ai_purpose_bindings: "(organization_id in (select public.fn_user_org_ids()) and public.fn_role_at_least(organization_id, 'admin'))",
   ai_router_members: "(organization_id in (select public.fn_user_org_ids()) and public.fn_role_at_least(organization_id, 'admin'))",
   ai_routers: "(organization_id in (select public.fn_user_org_ids()) and public.fn_role_at_least(organization_id, 'admin'))",
 };

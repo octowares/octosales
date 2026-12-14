@@ -1,0 +1,139 @@
+{
+  "schema_version": 1,
+  "titulo": "IA Global da Plataforma (exclusiva do operador)",
+  "descricao": "Centralização de chaves de IA, seleção de modelos por plano e guardrails/padrões globais no Painel do Operador (/admin/ai/*), com remoção completa do BYOK de organizações e uso obrigatório em todos os runtimes.",
+  "lanes": [
+    {
+      "id": "banco",
+      "label": "Schema (platform_ai_*)"
+    },
+    {
+      "id": "nucleo",
+      "label": "lib/ai/plataforma"
+    },
+    {
+      "id": "admin",
+      "label": "Painel do Operador (/admin/ai)"
+    },
+    {
+      "id": "runtime",
+      "label": "Execução & Guardas"
+    }
+  ],
+  "mainPath": [
+    "tabelaCredenciais",
+    "servicoPlataforma",
+    "painelAdmin",
+    "seamExecucao"
+  ],
+  "nodes": [
+    {
+      "id": "tabelaCredenciais",
+      "lane": "banco",
+      "label": "platform_ai_credentials (+ _safe)",
+      "sublabel": "Chaves globais AES-256-GCM; RLS restrita a platform_admin",
+      "type": "table",
+      "dot": "sky"
+    },
+    {
+      "id": "tabelaBindings",
+      "lane": "banco",
+      "label": "platform_ai_bindings",
+      "sublabel": "Roteamento global (plan_id NULL) e por plano (plan_id FK cobranca_planos)",
+      "type": "table",
+      "dot": "sky"
+    },
+    {
+      "id": "tabelaDefaults",
+      "lane": "banco",
+      "label": "platform_ai_defaults",
+      "sublabel": "Temperatura, max_tokens, sentimento, Jev, embeddings, STT, prompt e guardrails padrão",
+      "type": "table",
+      "dot": "sky"
+    },
+    {
+      "id": "servicoPlataforma",
+      "lane": "nucleo",
+      "label": "lib/ai/plataforma/{credenciais,bindings,padroes,catalogo}",
+      "sublabel": "Precedência plano+ponto -> plano+__default__ -> global+ponto -> global+__default__ -> .env",
+      "type": "lib",
+      "dot": "blue"
+    },
+    {
+      "id": "apiAdmin",
+      "lane": "admin",
+      "label": "app/api/v1/admin/ai/*",
+      "sublabel": "CRUD de chaves com validação ao vivo, bindings batch/cópia global e padrões",
+      "type": "api",
+      "dot": "emerald"
+    },
+    {
+      "id": "painelAdmin",
+      "lane": "admin",
+      "label": "/admin/ai/{credentials,models,defaults}",
+      "sublabel": "Páginas do operador com seleção de plano e botão Copiar do Global",
+      "type": "ui",
+      "dot": "emerald"
+    },
+    {
+      "id": "rotasAposentadas",
+      "lane": "runtime",
+      "label": "/api/v1/ai/{credentials,providers}*",
+      "sublabel": "410 Gone para qualquer tenant; páginas /app/ai/{credentials,providers} removidas",
+      "type": "api",
+      "dot": "amber"
+    },
+    {
+      "id": "seamExecucao",
+      "lane": "runtime",
+      "label": "runModelCall + inbound-turn + gateway-binding + embeddings",
+      "sublabel": "Consomem apenas platform_ai_* e fallback .env; aplicam default_guardrails e default_system_prompt",
+      "type": "lib",
+      "dot": "blue"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "from": "tabelaCredenciais",
+      "to": "servicoPlataforma",
+      "label": "cifra, revalida e decifra no runtime"
+    },
+    {
+      "id": "e2",
+      "from": "tabelaBindings",
+      "to": "servicoPlataforma",
+      "label": "resolverBindingParaOrg(orgId, purpose)"
+    },
+    {
+      "id": "e3",
+      "from": "tabelaDefaults",
+      "to": "servicoPlataforma",
+      "label": "lerPadroesDaPlataforma"
+    },
+    {
+      "id": "e4",
+      "from": "servicoPlataforma",
+      "to": "apiAdmin",
+      "label": "requirePlatformAdmin + audit"
+    },
+    {
+      "id": "e5",
+      "from": "apiAdmin",
+      "to": "painelAdmin",
+      "label": "SSR + Client Components ao vivo"
+    },
+    {
+      "id": "e6",
+      "from": "servicoPlataforma",
+      "to": "seamExecucao",
+      "label": "resolveOrgLlmConfig + decidirParaOSeam + gateway-binding"
+    },
+    {
+      "id": "e7",
+      "from": "rotasAposentadas",
+      "to": "seamExecucao",
+      "label": "zero leitura de BYOK por tenant (410 Gone)"
+    }
+  ]
+}

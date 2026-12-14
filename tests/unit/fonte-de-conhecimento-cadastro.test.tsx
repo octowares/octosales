@@ -300,8 +300,8 @@ describe("KnowledgeSourceCard — só oferece controle onde existe ação", () =
   });
 });
 
-describe("ChaveDeConhecimento — o beco vira saída", () => {
-  it("sem chave, avisa E oferece cadastrar ali mesmo", () => {
+describe("ChaveDeConhecimento — aviso sem BYOK por empresa", () => {
+  it("sem chave, avisa sem exibir formulário de API key do tenant", () => {
     render(
       <ChaveDeConhecimento
         estado={{ ...CHAVE_OK, pode_indexar: false, chave_em_uso: null }}
@@ -309,10 +309,11 @@ describe("ChaveDeConhecimento — o beco vira saída", () => {
       />,
     );
     expect(screen.getByTestId("conhecimento-sem-chave")).toBeInTheDocument();
-    // Avisar sem oferecer conserto é um diagnóstico que a pessoa não tem o que
-    // fazer com — o defeito que este componente existe para acabar.
-    fireEvent.click(screen.getByTestId("conhecimento-cadastrar-chave"));
-    expect(screen.getByTestId("conhecimento-chave-input")).toBeInTheDocument();
+    expect(screen.queryByTestId("conhecimento-cadastrar-chave")).toBeNull();
+    expect(screen.queryByTestId("conhecimento-chave-input")).toBeNull();
+    expect(screen.getByTestId("conhecimento-sem-chave")).toHaveTextContent(
+      "credenciais globais configuradas pelo operador da plataforma",
+    );
   });
 
   it("com chave, diz QUAL está valendo", () => {
@@ -320,57 +321,11 @@ describe("ChaveDeConhecimento — o beco vira saída", () => {
     expect(screen.getByTestId("conhecimento-chave-ok")).toBeInTheDocument();
     expect(screen.getByText(/Chave principal/)).toBeInTheDocument();
   });
-
-  it("cadastrar chave OpenRouter pela tela envia o provedor correto", async () => {
-    const spy = dublarFetch();
-    render(
-      <ChaveDeConhecimento
-        estado={{ ...CHAVE_OK, pode_indexar: false, chave_em_uso: null }}
-        onChaveCadastrada={() => {}}
-      />,
-    );
-
-    fireEvent.click(screen.getByTestId("conhecimento-cadastrar-chave"));
-    fireEvent.click(screen.getByTestId("conhecimento-provedor-openrouter"));
-    expect(screen.getByTestId("conhecimento-chave-input")).toHaveAttribute("placeholder", "sk-or-…");
-    fireEvent.change(screen.getByTestId("conhecimento-chave-input"), {
-      target: { value: "chave-ficticia-openrouter" },
-    });
-    fireEvent.click(screen.getByTestId("conhecimento-chave-salvar"));
-
-    await waitFor(() => expect(spy).toHaveBeenCalledTimes(1));
-    expect(corpoEnviado(spy)).toMatchObject({
-      provider: "openrouter",
-      label: "Chave da OpenRouter",
-      api_key: "chave-ficticia-openrouter",
-    });
-  });
 });
 
 // #1130 (@vgamkt): cada empresa escolhe OpenAI ou Google para a base. Trocar
 // REFAZ a base inteira, e a tela tem de dizer isso ANTES de trocar.
 describe("ChaveDeConhecimento — quem prepara a base", () => {
-  it("cadastrar chave do Google pela tela envia o provedor google", async () => {
-    const spy = dublarFetch();
-    render(
-      <ChaveDeConhecimento
-        estado={{ ...CHAVE_OK, pode_indexar: false, chave_em_uso: null, provedor: null }}
-        onChaveCadastrada={() => {}}
-      />,
-    );
-
-    fireEvent.click(screen.getByTestId("conhecimento-cadastrar-chave"));
-    fireEvent.click(screen.getByTestId("conhecimento-provedor-google"));
-    expect(screen.getByTestId("conhecimento-chave-input")).toHaveAttribute("placeholder", "AIza…");
-    fireEvent.change(screen.getByTestId("conhecimento-chave-input"), {
-      target: { value: "chave-ficticia-google" },
-    });
-    fireEvent.click(screen.getByTestId("conhecimento-chave-salvar"));
-
-    await waitFor(() => expect(spy).toHaveBeenCalledTimes(1));
-    expect(corpoEnviado(spy)).toMatchObject({ provider: "google", label: "Chave do Google" });
-  });
-
   it("o aviso de que a base é refeita vem ANTES: nada é enviado até confirmar", async () => {
     const spy = vi.fn(
       async (_url: string, _init?: RequestInit) =>
@@ -428,15 +383,14 @@ describe("ChaveDeConhecimento — quem prepara a base", () => {
     expect(screen.getByTestId("conhecimento-trocar-provedor")).toHaveTextContent(
       "Trocar para a OpenAI",
     );
-    fireEvent.click(screen.getByTestId("conhecimento-cadastrar-chave"));
-    expect(screen.getByTestId("conhecimento-provedor-google")).toBeChecked();
+    expect(screen.queryByTestId("conhecimento-cadastrar-chave")).toBeNull();
   });
 
-  it("sem chave do Google, não oferece a troca — diz onde cadastrar", () => {
+  it("sem chave do Google, não oferece a troca — orienta acionar o operador", () => {
     render(<ChaveDeConhecimento estado={CHAVE_OK} onChaveCadastrada={() => {}} />);
     expect(screen.queryByTestId("conhecimento-trocar-provedor")).toBeNull();
     expect(screen.getByTestId("conhecimento-provedor")).toHaveTextContent(
-      "Para usar o Google, cadastre a chave dele em",
+      "Para usar o Google, solicite ao administrador da plataforma que configure a chave global do Google.",
     );
   });
 });

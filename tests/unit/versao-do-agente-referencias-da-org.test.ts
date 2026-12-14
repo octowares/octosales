@@ -118,25 +118,15 @@ beforeEach(() => {
 describe("validarEscopoDaVersao — referências únicas", () => {
   const db = () => bancoFalso([]) as never;
 
-  it("aceita credencial e canal da própria organização, e null", async () => {
+  it("aceita canal da própria organização e null", async () => {
     expect(
       await validarEscopoDaVersao(db(), ORG, {
-        credential_id: CRED_MINHA,
         channel_session_id: CANAL_MEU,
       }),
     ).toEqual({ ok: true });
     expect(
-      await validarEscopoDaVersao(db(), ORG, { credential_id: null, channel_session_id: null }),
+      await validarEscopoDaVersao(db(), ORG, { channel_session_id: null }),
     ).toEqual({ ok: true });
-  });
-
-  it("recusa credencial de outra organização com a mesma resposta de inexistente", async () => {
-    const alheia = await validarEscopoDaVersao(db(), ORG, { credential_id: CRED_ALHEIA });
-    const inexistente = await validarEscopoDaVersao(db(), ORG, { credential_id: INEXISTENTE });
-    expect(alheia).toEqual({ ok: false, campo: "credential_id", ausentes: [CRED_ALHEIA] });
-    expect(inexistente.ok).toBe(false);
-    if (alheia.ok || inexistente.ok) return;
-    expect(mensagemDoEscopo(alheia)).toBe(mensagemDoEscopo(inexistente));
   });
 
   it("recusa canal de outra organização", async () => {
@@ -161,19 +151,19 @@ describe("PATCH /ai/agents/:id/versions/:vid", () => {
     );
   }
 
-  it("grava credencial e canal da própria organização", async () => {
-    const r = await patch({ credential_id: CRED_MINHA, channel_session_id: CANAL_MEU });
+  it("grava canal da própria organização", async () => {
+    const r = await patch({ channel_session_id: CANAL_MEU });
     expect(r.status).toBe(200);
     expect(escritas).toEqual([
       {
         tabela: "ai_agent_versions",
         op: "update",
-        valor: { credential_id: CRED_MINHA, channel_session_id: CANAL_MEU },
+        valor: { channel_session_id: CANAL_MEU },
       },
     ]);
   });
 
-  it("recusa credencial de outra organização sem gravar nada", async () => {
+  it("recusa credential_id (BYOK de tenant removido) sem gravar nada", async () => {
     const r = await patch({ credential_id: CRED_ALHEIA });
     expect(r.status).toBe(422);
     expect((await r.json()).error.code).toBe("validation_failed");
@@ -194,7 +184,6 @@ describe("createMcpAgentAction (tela /ai/agents/new)", () => {
       system_prompt: "Atenda bem.",
       provider: "anthropic",
       model: "claude-sonnet-4-6",
-      credential_id: null,
       channel_session_id: canal,
     },
   });
@@ -222,31 +211,30 @@ describe("createMcpAgentAction (tela /ai/agents/new)", () => {
 });
 
 describe("POST /ai/agents/:id/reconcile (recuperação de agente legado)", () => {
-  async function reconciliar(credencial: string) {
+  async function reconciliar(canal: string) {
     const { POST } = await import("@/app/api/v1/ai/agents/[id]/reconcile/route");
     return POST(
       new NextRequest("http://localhost/api/v1/ai/agents/x/reconcile", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          channel_id: CANAL_MEU,
+          channel_id: canal,
           provider: "anthropic",
           model: "claude-sonnet-4-6",
-          credential_id: credencial,
         }),
       }),
       { params: Promise.resolve({ id: AGENTE_LEGADO }) },
     );
   }
 
-  it("recusa credencial de outra organização sem rascunhar versão", async () => {
-    const r = await reconciliar(CRED_ALHEIA);
+  it("recusa canal de outra organização sem rascunhar versão", async () => {
+    const r = await reconciliar(CANAL_ALHEIO);
     expect(r.status).toBe(422);
     expect(publishFirstVersion).not.toHaveBeenCalled();
   });
 
-  it("segue com credencial da própria organização", async () => {
-    const r = await reconciliar(CRED_MINHA);
+  it("segue com canal da própria organização", async () => {
+    const r = await reconciliar(CANAL_MEU);
     expect(r.status).toBe(200);
     expect(publishFirstVersion).toHaveBeenCalledOnce();
   });

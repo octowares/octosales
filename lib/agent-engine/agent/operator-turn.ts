@@ -590,7 +590,6 @@ export function createOperatorTurnHandler(deps: InboundTurnDeps) {
             model: agentConfig.operatorModel ?? agentConfig.model,
             llmOverride: {
               provider: agentConfig.provider,
-              credentialId: agentConfig.credentialId,
             },
           },
           { ...(deps.registry !== undefined ? { registry: deps.registry } : {}), log },

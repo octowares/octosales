@@ -307,7 +307,7 @@ describe.each(CASOS)("$metodo $caminho", (caso) => {
     const resposta = await chamar(caso, TOKEN_A);
     expect(resposta.status, await resposta.clone().text()).toBe(200);
     expect(validateBearerToken).toHaveBeenCalled();
-    expect(cadeiasForaDaOrganizacao(falso.cadeias, ORG_A)).toEqual([]);
+    expect(cadeiasForaDaOrganizacao(falso.cadeias, ORG_A, { tabelasSemOrganizacao: ["platform_ai_credentials_safe"] })).toEqual([]);
     expect(rpcsForaDaOrganizacao(falso.rpcs, ORG_A)).toEqual([]);
     if (!caso.semConsultaDireta) {
       expect(falso.cadeias.length + falso.rpcs.length, "a rota não consultou o banco: o teste passaria em vazio").toBeGreaterThan(0);
@@ -334,7 +334,7 @@ describe.each(CASOS)("$metodo $caminho", (caso) => {
     tokenDe(ORG_B, TOKEN_B, "admin", ESCOPOS_DE_CONFIG);
     const resposta = await chamar(caso, TOKEN_B);
     const texto = await resposta.text();
-    expect(cadeiasForaDaOrganizacao(falso.cadeias, ORG_B)).toEqual([]);
+    expect(cadeiasForaDaOrganizacao(falso.cadeias, ORG_B, { tabelasSemOrganizacao: ["platform_ai_credentials_safe"] })).toEqual([]);
     expect(rpcsForaDaOrganizacao(falso.rpcs, ORG_B)).toEqual([]);
     expect(texto).not.toContain(MARCA_A);
     expect(texto).not.toContain(CHAVE_A);
@@ -417,7 +417,7 @@ describe("o que o banco falso não mede: cada filtro afirmado com a organizaçã
     tokenDe(ORG_B, TOKEN_B, "admin", ESCOPOS_DE_CONFIG);
     const resposta = await chamar(metricas, TOKEN_B);
     expect(resposta.status).toBe(404);
-    expect(cadeiasForaDaOrganizacao(falso.cadeias, ORG_B)).toEqual([]);
+    expect(cadeiasForaDaOrganizacao(falso.cadeias, ORG_B, { tabelasSemOrganizacao: ["platform_ai_credentials_safe"] })).toEqual([]);
     expect(cadeiasDeEscrita(falso.cadeias)).toEqual([]);
   });
 
@@ -432,7 +432,7 @@ describe("o que o banco falso não mede: cada filtro afirmado com a organizaçã
     tokenDe(ORG_A, TOKEN_A, "admin", ESCOPOS_DE_CONFIG);
     expect((await chamar(testar, TOKEN_A)).status).toBe(200);
     expect(testarChaveDeMapas).toHaveBeenCalledWith(expect.anything(), ORG_A, CHAVE_A, expect.anything());
-    expect(cadeiasForaDaOrganizacao(falso.cadeias, ORG_A)).toEqual([]);
+    expect(cadeiasForaDaOrganizacao(falso.cadeias, ORG_A, { tabelasSemOrganizacao: ["platform_ai_credentials_safe"] })).toEqual([]);
   });
 
   it("mapas/testar sem corpo com token de B: não acha chave de A, responde 422 e não testa nada", async () => {

@@ -201,7 +201,6 @@ const VERSION_PAYLOAD = {
   system_prompt: PROMPT_NOVO,
   provider: "anthropic",
   model: "claude-sonnet-5",
-  credential_id: CREDENCIAL,
   tool_ids: [],
   channel_session_id: CANAL,
   max_steps: 10,

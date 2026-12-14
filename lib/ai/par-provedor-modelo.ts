@@ -47,7 +47,13 @@ export type ResultadoDoPar =
   | { valido: false; motivo: string };
 
 /** Provedores que servem QUALQUER id: o prefixo do fabricante é parte do endereço. */
-const AGREGADORES: ReadonlySet<string> = new Set(["openrouter", "requesty", "aimlapi", "custom"]);
+const AGREGADORES: ReadonlySet<string> = new Set([
+  "vercel_ai_gateway",
+  "openrouter",
+  "requesty",
+  "aimlapi",
+  "custom",
+]);
 
 /**
  * Os provedores diretos, DERIVADOS de `./pontos/provedores.ts` e nunca escritos

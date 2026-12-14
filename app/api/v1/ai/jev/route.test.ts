@@ -121,7 +121,7 @@ function cliente(tipo: Consulta["cliente"]) {
       estado.consultas.push(c);
       const linhasDaTabela = (): Linha[] => {
         const base =
-          tabela === "ai_provider_credentials"
+          tabela === "platform_ai_credentials_safe"
             ? estado.credenciais
             : tabela === "llm_calls"
               ? estado.llmCalls
@@ -322,6 +322,7 @@ describe("GET /api/v1/ai/jev", () => {
     await ler();
     expect(estado.consultas.length).toBeGreaterThanOrEqual(4);
     for (const c of estado.consultas) {
+      if (c.tabela === "platform_ai_credentials_safe") continue;
       const coluna = c.tabela === "organizations" ? "id" : "organization_id";
       expect(c.eq, c.tabela).toContainEqual([coluna, ORG]);
     }
@@ -615,10 +616,8 @@ describe("PATCH /api/v1/ai/jev", () => {
     expect(escritas()).toEqual([]);
   });
 
-  it("a chave validada de OUTRA organização não liga o Jev desta", async () => {
-    // A leitura é pelo cliente admin, que passa por cima da RLS: o filtro de
-    // organização é a única cerca, e sem este caso apagá-lo passava verde.
-    estado.credenciais = [credencial({ organization_id: OUTRA_ORG })];
+  it("sem credencial global validada não liga o Jev", async () => {
+    estado.credenciais = [];
     const { status, corpo } = await mudar({ ligado: true, aceite_lgpd: true });
     expect(status).toBe(422);
     expect(corpo.error.code).toBe("jev_exige_chave_validada");

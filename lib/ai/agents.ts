@@ -5,7 +5,6 @@
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { AGENT_CONFIG_DEFAULTS, agentConfigSchema } from "@/lib/ai/guardrails-schema";
-import { byteaToBuffer, decryptKey } from "@/lib/crypto/aes_gcm";
 
 export interface VoiceAgentConfig {
   id: string;
@@ -38,31 +37,14 @@ export interface VoiceAgentConfig {
  * chaves cadastradas e nenhuma escolha explícita, variar sozinho no dia em que
  * alguém cadastra uma segunda é pior que sempre usar a mesma.
  */
-async function resolverChaveOpenAiDaVoz(organizationId: string): Promise<string> {
+async function resolverChaveOpenAiDaVoz(_organizationId: string): Promise<string> {
   try {
     const admin = createAdminClient();
-    const { data } = await admin
-      .from("ai_provider_credentials")
-      .select("api_key_encrypted, api_key_iv, api_key_tag")
-      .eq("organization_id", organizationId)
-      .eq("provider", "openai")
-      .eq("is_active", true)
-      .not("validated_at", "is", null)
-      .order("created_at", { ascending: true })
-      .limit(1)
-      .maybeSingle();
-
-    if (data) {
-      return decryptKey({
-        ciphertext: byteaToBuffer(data.api_key_encrypted),
-        iv: byteaToBuffer(data.api_key_iv),
-        tag: byteaToBuffer(data.api_key_tag),
-      });
-    }
+    const { resolverCredencialAtivaDaPlataforma } = await import("@/lib/ai/plataforma/credenciais");
+    const cred = await resolverCredencialAtivaDaPlataforma({ admin, provider: "openai" });
+    if (cred) return cred.apiKey;
   } catch {
-    // Decrypt falhou ou a query deu erro -- cai pro .env abaixo, log já
-    // aconteceu no INFO deste arquivo se aplicável; não vale a pena arriscar
-    // ecoar detalhe de credencial no log do worker.
+    // fallback para process.env.OPENAI_API_KEY
   }
   return process.env.OPENAI_API_KEY ?? "";
 }

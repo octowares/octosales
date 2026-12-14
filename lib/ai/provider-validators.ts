@@ -450,6 +450,34 @@ export async function validateCustomKey(
  * e as cópias continuaram recusando.
  */
 /**
+ * Vercel AI Gateway — endpoint compatível com OpenAI em `https://ai-gateway.vercel.sh/v1`
+ * (ou URL customizada). Lista modelos via `GET /v1/models` com Bearer `AI_GATEWAY_API_KEY`.
+ */
+export async function validateVercelAiGatewayKey(
+  apiKey: string,
+  baseUrl?: string,
+): Promise<ValidationResult> {
+  const endpoint = `${(baseUrl ?? "https://ai-gateway.vercel.sh/v1").replace(/\/+$/, "")}/models`;
+  try {
+    const res = await timedFetch(endpoint, {
+      method: "GET",
+      headers: { Authorization: `Bearer ${apiKey}` },
+    });
+    if (res.status === 401 || res.status === 403) {
+      return { ok: false, error: "auth_failed_401" };
+    }
+    if (!res.ok) {
+      return { ok: false, error: `provider_status_${res.status}` };
+    }
+    const json = (await res.json()) as { data?: { id?: string }[] };
+    const models = (json.data ?? []).map((m) => m.id ?? "").filter(Boolean);
+    return { ok: true, models };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.name : "network_error" };
+  }
+}
+
+/**
  * ElevenLabs — `/v1/voices` exige a chave (não é endpoint público, ao
  * contrário do catálogo da OpenRouter) e devolve as vozes da conta, que é
  * exatamente o que a tela de síntese precisa listar para o operador escolher.
@@ -478,12 +506,14 @@ export async function validateElevenLabsKey(apiKey: string): Promise<ValidationR
 }
 
 export function validateProviderKey(
-  // A credencial dos dois mundos (chat e serviço) mora na mesma tabela.
-  provider: ProvedorComChave | ServiceProvider,
+  // A credencial dos dois mundos (chat e serviço) mora no escopo global da plataforma.
+  provider: ProvedorComChave | ServiceProvider | "vercel_ai_gateway" | string,
   apiKey: string,
   baseUrl?: string,
 ): Promise<ValidationResult> {
   switch (provider) {
+    case "vercel_ai_gateway":
+      return validateVercelAiGatewayKey(apiKey, baseUrl);
     case "anthropic":
       return validateAnthropicKey(apiKey);
     case "openai":

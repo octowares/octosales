@@ -60,8 +60,8 @@ const ORDEM: readonly {
     // "configurar a IA das empresas" chega primeiro. Mesmo motivo do ponteiro
     // do e-mail, logo acima.
     ponteiro: {
-      href: "/admin/sistema#molde-de-ia",
-      texto: "A IA com que as empresas novas nascem se escolhe em Recursos opcionais →",
+      href: "/admin/ai/credentials",
+      texto: "Chaves de IA, modelos por plano e guardrails globais agora ficam em IA Global →",
     },
   },
 ];

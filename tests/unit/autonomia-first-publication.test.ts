@@ -25,7 +25,7 @@ function database(existing: Row[] = []) {
       if (table === 'organizations') return { data: { settings: { llm: { provider: 'anthropic' } } }, error: null };
       if (table === 'ai_models') return { data: [{ model_id: 'model-A', supports_tools: true, is_default_for_provider: true }], error: null };
       if (table === 'crm_pipelines') return { data: { id: 'default-pipeline' }, error: null };
-      if (table === 'ai_provider_credentials') return { data: { id: 'credential-A' }, error: null };
+      if (table === 'platform_ai_credentials_safe') return { data: [{ id: 'credential-A' }], error: null };
       if (table === 'ai_agents') {
         expect(filters).toMatchObject({ organization_id: org, id: agentId });
         return { data: { ...agent }, error: null };
@@ -78,7 +78,7 @@ describe('primeira publicação e retomada segura da reconciliação', () => {
     expect(db.versions).toHaveLength(1);
     const saved = structuredClone(db.versions[0]);
     expect(saved).toMatchObject({ system_prompt: 'PROMPT ORIGINAL', provider: 'openai', model: 'model-A',
-      credential_id: 'credential-A', channel_session_id: 'channel-A', provisioning_origin: 'legacy_reconciliation',
+      channel_session_id: 'channel-A', provisioning_origin: 'legacy_reconciliation',
       status: 'draft', tool_ids: [], pipeline_ids: [] });
     expect(await publish(db)).toEqual({ published: true });
     expect(db.versions).toEqual([saved]);

@@ -23,6 +23,7 @@ import { generateObject, type LanguageModel } from "ai";
 import { z } from "zod";
 
 import { costCentsComDegrau } from "@/lib/agent-engine/edge/llm/pricing";
+import { lerPadroesDaPlataforma } from "@/lib/ai/plataforma/padroes";
 import { resolverAgenteDaConversa } from "@/lib/ai/agents/agente-da-conversa";
 import { agenteElegivelParaConversa } from "@/lib/ai/agents/no-ar";
 import { podeGastarComIa } from "@/lib/ai/budget/pode-gastar";
@@ -288,10 +289,11 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
     // Chutar a configuração de outro agente é o defeito de novo, agora com cara
     // de configuração deliberada.
     const agentConfig = (agent?.config as Record<string, unknown> | null) ?? {};
+    const padroesPlataforma = await lerPadroesDaPlataforma({ admin }).catch(() => null);
     const threshold =
       typeof agentConfig["sentiment_threshold"] === "number"
         ? agentConfig["sentiment_threshold"]
-        : DEFAULT_SENTIMENT_THRESHOLD;
+        : (padroesPlataforma?.default_sentiment_threshold ?? DEFAULT_SENTIMENT_THRESHOLD);
 
     const comum = {
       organization_id: event.organization_id,

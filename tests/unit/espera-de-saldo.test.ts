@@ -146,13 +146,13 @@ describe("o que vai para o banco", () => {
     expect(consultas[0]?.params).toEqual(["conv-1", "org-1"]);
   });
 
-  it("o aviso nasce no idioma da organização, aponta a credencial e não se repete", async () => {
+  it("o aviso nasce no idioma da organização, aponta a credencial da plataforma e não se repete", async () => {
     const { db, consultas } = bancoFalso([
       [/from organizations/, [{ locale: "es" }]],
-      [/from ai_provider_credentials/, [{ id: "cred-1" }]],
+      [/from platform_ai_credentials/, [{ id: "cred-1" }]],
     ]);
     await avisarFaltaDeSaldo(db, "org-1", new Error(ANTHROPIC));
-    expect(consultas[1]?.params).toEqual(["org-1", "anthropic"]);
+    expect(consultas[1]?.params).toEqual(["anthropic"]);
     const insert = consultas[2]!;
     expect(insert.sql).toMatch(/where not exists/);
     expect(insert.params.slice(0, 7)).toEqual([
@@ -161,7 +161,7 @@ describe("o que vai para o banco", () => {
       "critical",
       "La IA se quedó sin saldo en el proveedor",
       expect.stringContaining("Recarga el saldo en la cuenta del proveedor"),
-      "ai_provider_credential",
+      "platform_ai_credential",
       "cred-1",
     ]);
     expect(insert.params[4]).toMatch(/Proveedor: anthropic$/);

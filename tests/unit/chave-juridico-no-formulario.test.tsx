@@ -125,7 +125,6 @@ function abrirEditor() {
       <AgentForm
         mode="edit"
         agent={AGENTE_ROW as never}
-        credentials={CREDENCIAIS as never}
         channelSessions={[{ id: CANAL, label: "WhatsApp da clínica", status: "WORKING" }] as never}
         draft={null}
         published={VERSAO as never}

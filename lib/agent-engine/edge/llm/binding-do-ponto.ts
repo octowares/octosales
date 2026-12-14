@@ -18,6 +18,7 @@
  */
 import type pg from 'pg';
 
+import { resolverBindingParaOrg } from '@/lib/ai/plataforma/bindings';
 import {
   decidirBinding,
   escolherModeloEconomico,
@@ -83,20 +84,27 @@ async function catalogoEconomico(db: pg.Pool, agora: number): Promise<ModeloDoCa
   return rows;
 }
 
-/** Lê o binding de um ponto. `null` = o operador não configurou este ponto. */
+/** Lê o binding efetivo de um ponto via `platform_ai_bindings` (plano -> global -> __default__). */
 export async function carregarBinding(
   db: pg.Pool,
   organizationId: string,
   purpose: string,
 ): Promise<LinhaDeBinding | null> {
-  const { rows } = await db.query<LinhaDeBinding>(
-    `select purpose, provider, credential_id, model_id, base_url, is_enabled
-       from ai_purpose_bindings
-      where organization_id = $1 and purpose = $2 and is_enabled
-      limit 1`,
-    [organizationId, purpose],
-  );
-  return rows[0] ?? null;
+  const resolved = await resolverBindingParaOrg({
+    pool: db,
+    organizationId,
+    purpose,
+  });
+  if (!resolved) return null;
+  const { binding } = resolved;
+  return {
+    purpose: binding.purpose,
+    provider: binding.provider,
+    credential_id: binding.credential_id,
+    model_id: binding.model_id,
+    base_url: binding.base_url,
+    is_enabled: binding.is_enabled,
+  };
 }
 
 /**

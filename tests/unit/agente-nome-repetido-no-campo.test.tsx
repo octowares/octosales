@@ -71,50 +71,16 @@ function abrirCriacao() {
       <AgentForm
         mode="create"
         provedorPadrao="anthropic"
-        credentials={
-          [
-            {
-              id: CREDENCIAL,
-              organization_id: ORG,
-              provider: "anthropic",
-              label: "chave da casa",
-              api_key_last4: "1234",
-              validated_at: "2026-01-01T00:00:00Z",
-              validation_error: null,
-              models_available: [],
-              is_active: true,
-              created_at: "2026-01-01T00:00:00Z",
-              updated_at: "2026-01-01T00:00:00Z",
-            },
-          ] as never
-        }
         channelSessions={[{ id: CANAL, display_name: "WhatsApp da clínica", status: "WORKING" }] as never}
       />
     </QueryClientProvider>,
   );
 }
 
-/** Preenche nome + modelo e escolhe a chave, na ordem em que a pessoa faria. */
+/** Preenche o nome; modelo/credencial são definidos globalmente pela plataforma. */
 async function preencherOFormulario(nome: string) {
-  // Agente novo abre no modo simples (doc 434): o campo medido aqui é do avançado.
   fireEvent.click(screen.getAllByRole("button", { name: "Abrir configurações avançadas" })[0]!);
   fireEvent.change(document.querySelector("#name")!, { target: { value: nome } });
-  // Com o catálogo vazio (ver `RESPOSTAS`), o seletor de modelo abre
-  // como campo livre — o caminho que o próprio componente tem para esse caso.
-  // ⚠️ O campo só vira `input` quando a consulta de modelos assenta e volta
-  // vazia (ver `RESPOSTAS`). Enquanto ela está pendente, `#model` é o
-  // BOTÃO do combobox — e `fireEvent.change` num botão não muda estado nenhum.
-  // Esperar o campo é parte de preencher a tela como uma pessoa preenche.
-  const modelo = await waitFor(() => {
-    const el = document.querySelector("#model");
-    if (!el || el.tagName !== "INPUT") throw new Error("o campo de modelo ainda é o combobox");
-    return el as HTMLInputElement;
-  });
-  fireEvent.change(modelo, { target: { value: "claude-sonnet-5" } });
-
-  fireEvent.click(document.querySelector("#credential_id")!);
-  const opcao = await screen.findByRole("option", { name: /chave da casa/ });
-  fireEvent.click(opcao);
 }
 
 async function criar() {
@@ -141,7 +107,6 @@ async function criar() {
  * com espera sorteada e engole a mensagem, trazendo de volta a corrida.
  */
 const RESPOSTAS: Record<string, unknown> = {
-  "/api/v1/ai/providers/anthropic/models": { data: { models: [] } },
   "/api/v1/mcp/tools": { data: { tools: [] } },
   "/api/v1/ai/followup-flows": { data: [] },
 };

@@ -288,9 +288,10 @@ export function SetupAiForm({ capacidades, conferencias }: Props) {
             </p>
           ) : (
             <p className="text-sm">
-              {t("Não achei chave")} {provedorLegivel(provedor, t)}{" "}
-              {t("nem cadastrada aqui, nem vinda da instalação. Cole a chave no campo acima («o cérebro dele») e crie o atendente de novo — ou cadastre em")}{" "}
-              <strong>{t("IA › Credenciais")}</strong>.
+              {t("Não há chave global configurada para")}{" "}
+              {provedorLegivel(provedor, t)}.{" "}
+              {t("Solicite ao administrador da plataforma que configure em")}{" "}
+              <strong>/admin/ai</strong>.
             </p>
           )}
           {/*
@@ -335,9 +336,9 @@ export function SetupAiForm({ capacidades, conferencias }: Props) {
             <p className="text-sm">
               {t("Os modelos")} {provedorLegivel(provedor, t)}{" "}
               {t(
-                "que esta instalação conhece não sabem usar ferramentas — sem isso ele conversaria bem e nunca criaria um cliente nem moveria um negócio no funil. Escolha outra empresa de IA em",
+                "disponíveis atualmente não suportam ferramentas automáticas. Solicite ao administrador da plataforma para ajustar o provedor global em",
               )}{" "}
-              <strong>{t("IA › Provedores")}</strong>.
+              <strong>/admin/ai</strong>.
             </p>
           ) : (
             <p className="text-sm">

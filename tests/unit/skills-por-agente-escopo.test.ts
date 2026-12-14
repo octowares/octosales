@@ -90,7 +90,6 @@ const BASE = {
   system_prompt: "Você é um atendente de testes.",
   provider: "anthropic" as const,
   model: "claude-sonnet-4-6",
-  credential_id: null,
   channel_session_id: null,
 };
 

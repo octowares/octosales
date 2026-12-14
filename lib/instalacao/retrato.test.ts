@@ -64,7 +64,7 @@ function tabelas(credenciais: Linha[]): Record<string, Linha[]> {
     organizations: [
       { id: ORG, display_name: "Minha Empresa", settings: { llm: { provider: "anthropic" } } },
     ],
-    ai_provider_credentials: credenciais,
+    platform_ai_credentials_safe: credenciais,
     ai_models: [
       { provider: "anthropic", model_id: "claude-sonnet-5", is_default_for_provider: true, deprecated_at: null },
     ],
@@ -84,32 +84,27 @@ const CRED = {
 const SEM_AMBIENTE = { NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321" };
 
 describe("o retrato da instalação", () => {
-  it("credencial confirmada é a chave da organização", async () => {
+  it("credencial global confirmada vale como chave da instalação", async () => {
     const r = await lerRetratoDaInstalacao({
       supabase: clientFalso(tabelas([{ ...CRED, validated_at: "2026-08-13T00:00:00Z" }])),
       orgId: ORG,
       ambiente: SEM_AMBIENTE,
     });
-    expect(r.inteligencia.origemDaChave).toBe("org");
+    expect(r.inteligencia.origemDaChave).toBe("instalacao");
     expect(r.inteligencia.chaveEmVerificacao).toBe(false);
-    expect(r.inteligencia.chaveDaOrg?.final).toBe("ygAA");
-    // O `id` existe porque a prova de saldo precisa DECIFRAR a chave.
-    expect(r.inteligencia.chaveDaOrg?.id).toBe("c1");
+    expect(r.inteligencia.chaveDaOrg).toBeNull();
+    expect(r.inteligencia.chaveDaPlataforma?.final).toBe("ygAA");
+    expect(r.inteligencia.chaveDaPlataforma?.id).toBe("c1");
   });
 
   it("credencial recém-cadastrada NÃO é 'nenhuma' — está sendo conferida", async () => {
-    // O defeito. `validated_at` nulo é o estado normal nos primeiros segundos, e
-    // colapsá-lo em "nenhuma" faz a tela mandar cadastrar de novo o que já está
-    // lá.
     const r = await lerRetratoDaInstalacao({
       supabase: clientFalso(tabelas([{ ...CRED, validated_at: null }])),
       orgId: ORG,
       ambiente: SEM_AMBIENTE,
     });
     expect(r.inteligencia.chaveEmVerificacao).toBe(true);
-    // E a precedência não muda: o turno não consegue usar credencial que o
-    // provedor ainda não confirmou, então ela não vira `origemDaChave: "org"`.
-    expect(r.inteligencia.origemDaChave).not.toBe("org");
+    expect(r.inteligencia.origemDaChave).toBe("nenhuma");
   });
 
   it("sem credencial nenhuma, a chave da instalação vale", async () => {

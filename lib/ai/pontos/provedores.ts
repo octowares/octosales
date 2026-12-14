@@ -405,6 +405,24 @@ export const PROVEDORES = [
     ondePegarAChave: "https://docs.example/provedor-personalizado",
     prefixoDaChave: "sk-…",
   },
+  {
+    id: "vercel_ai_gateway",
+    rotulo: "Vercel AI Gateway",
+    pais: "US",
+    sede: "US",
+    paisDeclarado: null,
+    fonteDoPais: null,
+    motivoDaRegiaoNaoDeclarada:
+      "o gateway roteia cada chamada pelo provedor e modelo configurados e não declara região única fixa",
+    ondeExecutaComEndpointProprio:
+      "vai para o host da base URL configurada no gateway em vez de ai-gateway.vercel.sh",
+    quandoUsar:
+      "Gateway unificado da Vercel para rotear modelos de vários fabricantes com uma única chave e fallback automático.",
+    aceitaEndpointProprio: true,
+    catalogoSincronizavel: true,
+    ondePegarAChave: "https://vercel.com/ai-gateway",
+    prefixoDaChave: "vck_…",
+  },
 ] as const satisfies readonly ProvedorSuportado[];
 // `as const satisfies` e não anotação de tipo: a anotação apagaria os literais
 // e `Provider` viraria `string`, deixando o compilador aceitar qualquer texto

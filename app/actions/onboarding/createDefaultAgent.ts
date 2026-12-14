@@ -186,10 +186,7 @@ export async function createDefaultAgent(formData: FormData): Promise<CreateAgen
         // para o dono. Funcionavam no runtime e não tinham superfície de
         // configuração, que é o invariante 6 do Sistema Vivo quebrado.
         //
-        // O que travava a virada era o editor novo exigir `credential_id`, e
-        // instalação pelo kit não ter nenhuma linha em `ai_provider_credentials`.
-        // Isso foi resolvido: a versão aceita `credential_id: null` (= a chave da
-        // instalação) e o seletor oferece essa opção.
+        // Global operator AI manages credentials and default model resolution.
         kind: "mcp_agent",
         is_default: true,
         is_active: true,

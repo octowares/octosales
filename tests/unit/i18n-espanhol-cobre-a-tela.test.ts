@@ -1022,13 +1022,6 @@ const DADO_DO_OPERADOR_CONGELADO: { arquivo: string; expressao: string; motivo: 
       "rótulo de opção de MODOS_DE_ESPERA, tabela fechada do módulo, iterada via opcoes() na linha 79",
   },
   {
-    arquivo: "app/app/ai/providers/_components/PainelDeProvedores.tsx",
-    expressao: "a",
-    motivo:
-      "aviso que o servidor devolve em ponto.avisos (catálogo fechado do backend), iterado na linha 538: " +
-      "texto de produto, não frase do operador",
-  },
-  {
     arquivo: "app/app/metrics/_components/PerdasPanel.tsx",
     expressao: "titulo",
     motivo: "prop titulo do bloco interno, preenchida com literal na chamada (linhas 108-109)",
@@ -1425,21 +1418,6 @@ const CHAVE_DE_RUNTIME_CONGELADA: { arquivo: string; expressao: string; motivo: 
       "e não pode ser chave de dicionário; virar literal com placeholder é decisão de escopo (issue #603)",
   },
   {
-    arquivo: "app/api/v1/ai/providers/route.ts",
-    expressao: "`\"${corpo.default_model}\" não está no catálogo de ${corpo.provider}`",
-    motivo:
-      "rota de API que monta o erro com modelo e provedor vindos do CORPO da requisição: dado de runtime " +
-      "no meio da frase, e app/api não renderiza tela",
-  },
-  {
-    arquivo: "app/api/v1/ai/providers/route.ts",
-    expressao:
-      "`o catálogo de ${corpo.provider} ainda não foi sincronizado nesta instalação, então não deu para conferir \"${corpo.default_model}\" — se o identificador estiver errado, todo ponto que herda o padrão vai falhar.`",
-    motivo:
-      "mesma rota: aviso montado com corpo.provider e corpo.default_model — nenhum valor está escrito no " +
-      "código, então nenhuma entrada do dicionário pode conter a frase inteira",
-  },
-  {
     arquivo: "app/api/v1/proposals/[id]/send/route.ts",
     expressao: "`Item sem preço definido: ${semPreco.join(\", \")}. Defina o preço antes de enviar.`",
     motivo:
@@ -1514,34 +1492,6 @@ const CHAVE_DE_RUNTIME_CONGELADA: { arquivo: string; expressao: string; motivo: 
     motivo:
       "fraseDoErro(entrega.erro_codigo), helper chamado dentro do componente (linha 101): o código vem " +
       "do servidor, não do código",
-  },
-  {
-    arquivo: "app/app/ai/providers/_components/CartaoDoJev.tsx",
-    expressao: "aoDecidir",
-    motivo:
-      "registro?.aoDecidir lido dentro do componente (linha 857): frase do registro do Jev, e o índice " +
-      "do registro é dado de runtime",
-  },
-  {
-    arquivo: "app/app/ai/providers/_components/CartaoDoJev.tsx",
-    expressao: "oQueFazer",
-    motivo:
-      "frasesDeFalha[falha.motivo] atribuído dentro do componente (linha 829): tabela fechada usada " +
-      "como variável local",
-  },
-  {
-    arquivo: "app/app/ai/providers/_components/CartaoDoJev.tsx",
-    expressao: "efeito",
-    motivo:
-      "doRegistro(tarefa.id)?.aoConfirmarDecidir (linha 1183): texto do registro da tarefa, origem de " +
-      "runtime para o resolvedor",
-  },
-  {
-    arquivo: "app/app/ai/providers/_components/CartaoDoJev.tsx",
-    expressao: "escolhida",
-    motivo:
-      "frase escolhida pela contagem de mensagens (linha 1288) e passada por t() antes do replace de " +
-      "{dias}: a chave existe só depois da escolha",
   },
   {
     arquivo: "app/app/metrics/_components/PerdasPanel.tsx",
@@ -1673,7 +1623,7 @@ describe("chave construída em runtime: t() não recebe o que o código não esc
     expect(
       varredura.sitios.filter((s) => s.forma === "template").length,
       "template com interpolação deixou de ser forma de runtime",
-    ).toBeGreaterThanOrEqual(5);
+    ).toBeGreaterThanOrEqual(3);
   });
 
   it("nenhuma chave construída em runtime passa por t() fora da dívida congelada", () => {

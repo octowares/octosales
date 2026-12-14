@@ -50,22 +50,38 @@ vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     from: (tabela: string) => {
       if (tabela === "organizations") estado.leiturasDeOrganizacao += 1;
+      let requestedPurposes: string[] = [];
       const chain = {
         select: () => chain,
         eq: () => chain,
         not: () => chain,
+        in: (col: string, vals: unknown[]) => {
+          if (col === "purpose") requestedPurposes = vals.map(String);
+          return chain;
+        },
+        is: () => chain,
+        or: () => chain,
         order: () => chain,
         limit: () => chain,
         maybeSingle: async () => ({
           data:
-            tabela === "ai_purpose_bindings"
+            tabela === "platform_ai_bindings"
               ? estado.binding
-              : tabela === "organizations"
-                ? { settings: estado.settings }
-                : tabela === "ai_models"
-                  ? estado.catalogo
-                  : estado.credencial,
+              : tabela === "cobranca_assinaturas"
+                ? null
+                : tabela === "organizations"
+                  ? { settings: estado.settings }
+                  : tabela === "ai_models"
+                    ? estado.catalogo
+                    : estado.credencial,
         }),
+        then: <T>(resolve: (v: { data: unknown[]; error: null }) => T) => {
+          const rows =
+            tabela === "platform_ai_bindings" && estado.binding
+              ? [{ plan_id: null, purpose: requestedPurposes[0] ?? "bot_respond", is_enabled: true, ...estado.binding }]
+              : [];
+          return Promise.resolve({ data: rows, error: null }).then(resolve);
+        },
       };
       return chain;
     },

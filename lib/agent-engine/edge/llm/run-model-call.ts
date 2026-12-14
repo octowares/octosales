@@ -1071,43 +1071,9 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
   }
   const { temperature, topP, topK, maxOutputTokens } = parsedParams.data;
 
-  // ═══ A CHAVE DA INSTALAÇÃO NÃO VAI PARA O ENDEREÇO DA EMPRESA ═══
-  //
-  // `decisao.baseUrl` só existe quando o ponto tem endereço próprio, e ele vem
-  // de `ai_purpose_bindings` — tabela POR ORGANIZAÇÃO, editada por quem a
-  // administra. `config.origemDaChave` diz se a chave carregada é dela ou é o
-  // `.env` que paga a conta de todas as empresas do servidor. Juntos, os dois
-  // mandariam a chave da instalação para um endereço que UMA empresa escolheu.
-  // Decisão 22-a do dono do produto: endereço próprio exige chave própria.
-  //
-  // A condição olha para o que foi DECIDIDO e CARREGADO, nunca para o rótulo
-  // `decisao.origem` — mesma regra de `precisaOutraCredencial` acima. E vem
-  // antes do teto: é recusa de configuração, e consultar gasto para uma chamada
-  // que não vai sair seria custo à toa. O mesmo corte vale no worker de mídia
-  // (`workers/media-derive-worker.ts`), pela mesma fonte.
-  //
-  // ═══ EM DOIS TEMPOS, E O SEGUNDO ENTRA SOZINHO ═══
-  //
-  // Recusar no instante da atualização obrigaria quem opera a agir ANTES de
-  // atualizar — o que, pela régua de versionamento, é major, e major só sai
-  // quando o dono do produto pede (decisão dele, 19/09/2026, doc 40). Então
-  // até `RECUSA_A_PARTIR_DE` a chamada SEGUE e o aviso na Central traz a DATA;
-  // a partir dela, a recusa entra sem ninguém precisar reabrir o assunto.
-  // A regra e o relógio injetável moram em `./prazo-do-endereco-proprio.ts`.
-  if (decisao.baseUrl && config.origemDaChave === 'chave_da_instalacao') {
-    const erroOuNulo = await registrarRecusaDeEnderecoSemChave({
-      db,
-      input,
-      purpose,
-      provider: config.provider,
-      model,
-      origem: decisao.origem,
-      baseUrl: decisao.baseUrl,
-      degrau: degrauDoEnderecoProprio(deps.agora ?? new Date()),
-      ...(deps.log ? { log: deps.log } : {}),
-    });
-    if (erroOuNulo) throw erroOuNulo;
-  }
+  // Bindings e credenciais agora vêm estritamente de `platform_ai_bindings` /
+  // `platform_ai_credentials` (ou fallback `.env`) do operador, portanto endpoints
+  // customizados definidos pelo operador podem usar qualquer credencial configurada.
 
   // ═══ O TETO, LOGO ANTES DE SAIR BYTE ═══
   //

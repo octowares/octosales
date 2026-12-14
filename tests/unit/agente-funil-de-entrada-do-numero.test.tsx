@@ -129,7 +129,6 @@ function abrirEditor(extra: Record<string, unknown> = {}) {
         <AgentForm
           mode="edit"
           agent={AGENTE_ROW as never}
-          credentials={CREDENCIAIS as never}
           channelSessions={SESSOES as never}
           draft={versao({ id: "v2", version_number: 2, status: "draft" }) as never}
           published={v as never}

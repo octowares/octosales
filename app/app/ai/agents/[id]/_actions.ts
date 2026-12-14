@@ -346,7 +346,6 @@ export async function createMcpAgentAction(
     system_prompt: v.system_prompt,
     provider: v.provider,
     model: v.model,
-    credential_id: v.credential_id,
     tool_ids: v.tool_ids,
     trigger_config: v.trigger_config ?? undefined,
     channel_session_id: v.channel_session_id,

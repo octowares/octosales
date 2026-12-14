@@ -64,27 +64,27 @@ it("o caminho de versão nova continua: rascunho com os valores novos publica, e
 
   const credencial = randomUUID();
   await pool.query(
-    `insert into ai_provider_credentials
-       (id, organization_id, provider, label, api_key_encrypted, api_key_iv, api_key_tag,
+    `insert into platform_ai_credentials
+       (id, provider, label, api_key_encrypted, api_key_iv, api_key_tag,
         api_key_last4, validated_at, models_available, base_url)
-     values ($1,$2,'custom','Ollama','\\x01'::bytea,'\\x02'::bytea,'\\x03'::bytea,
-             '4242', now(), $3, 'https://ollama.example/v1')`,
-    [credencial, f.org, ["qwen3:14b"]],
+     values ($1,'custom','Ollama','\\x01'::bytea,'\\x02'::bytea,'\\x03'::bytea,
+             '4242', now(), $2, 'https://ollama.example/v1')`,
+    [credencial, ["qwen3:14b"]],
   );
 
   const rascunho = randomUUID();
   await pool.query(
     `insert into ai_agent_versions
-       (id,organization_id,agent_id,version_number,system_prompt,provider,model,credential_id,channel_session_id,status)
-     values ($1,$2,$3,2,'Atenda quem chegar.','custom','qwen3:14b',$4,$5,'draft')`,
-    [rascunho, f.org, f.agent, credencial, f.channel],
+       (id,organization_id,agent_id,version_number,system_prompt,provider,model,channel_session_id,status)
+     values ($1,$2,$3,2,'Atenda quem chegar.','custom','qwen3:14b',$4,'draft')`,
+    [rascunho, f.org, f.agent, f.channel],
   );
   // Rascunho é editável — senão ninguém configura nada.
   for (const [coluna, valor] of COLUNAS) {
     await pool.query(`update ai_agent_versions set ${coluna} = $2 where id = $1`, [rascunho, valor]);
   }
 
-  await pool.query("select * from fn_publish_ai_agent_version($1,$2,$3,false)", [
+  await pool.query("select * from fn_publish_ai_agent_version($1,$2,$3,true)", [
     f.org,
     f.agent,
     rascunho,

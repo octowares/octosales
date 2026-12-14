@@ -148,7 +148,7 @@ export interface LinhaDeBinding {
 /** O que o agente publicado impõe aos pontos que são o próprio agente. */
 export interface AgentePublicado {
   provider: string;
-  credentialId: string | null;
+  credentialId?: string | null;
   model: string | undefined;
 }
 
@@ -275,7 +275,7 @@ function daVersaoPublicada(
   return {
     provider: agente.provider,
     modelId: agente.model,
-    credentialId: agente.credentialId,
+    credentialId: agente.credentialId ?? null,
     baseUrl: null,
     origem: "agente_publicado",
     avisos,
@@ -642,7 +642,7 @@ export function decidirBinding(entrada: EntradaDaDecisao): DecisaoDeBinding {
     return comEconomia(entrada, {
       provider: quemChamou.provider,
       modelId: modeloDeQuemChamou,
-      credentialId: quemChamou.credentialId,
+      credentialId: quemChamou.credentialId ?? null,
       baseUrl: null,
       origem: "herdado_de_quem_chamou",
       avisos,

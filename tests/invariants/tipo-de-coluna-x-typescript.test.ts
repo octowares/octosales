@@ -63,14 +63,9 @@ const COBERTURAS: Array<{
   simbolo: string;
 }> = [
   {
-    tabela: "ai_provider_credentials_safe",
-    arquivo: "hooks/ai/useCredentials.ts",
-    simbolo: "CredentialRow",
-    // A view é a ÚNICA superfície de leitura da tela de Credenciais (o `revoke`
-    // em `ai_provider_credentials` impede o acesso direto), e é exatamente por
-    // ali que o dado de `models_available` entrou tipado como `number`. Os três
-    // `as unknown as CredentialRow[]` do repo estão nos três arquivos que leem
-    // esta view.
+    tabela: "platform_ai_credentials_safe",
+    arquivo: "lib/ai/plataforma/credenciais.ts",
+    simbolo: "PlatformCredentialRow",
   },
 ];
 
@@ -98,9 +93,13 @@ function baseline(): string {
 
 /** O bloco `CREATE TABLE IF NOT EXISTS "public"."x" (` … `);`, ou null se não existe. */
 function blocoDeTabela(tabela: string): string | null {
-  const cabeca = `CREATE TABLE IF NOT EXISTS "public"."${tabela}" (`;
-  const inicio = baseline().indexOf(cabeca);
-  if (inicio < 0) return null;
+  const re = new RegExp(
+    `CREATE TABLE IF NOT EXISTS\\s+(?:"public"\\."${tabela}"|public\\.${tabela})\\s*\\(`,
+    "i",
+  );
+  const match = re.exec(baseline());
+  if (!match) return null;
+  const inicio = match.index;
   const fim = baseline().indexOf("\n);", inicio);
   if (fim < 0) {
     throw new Error(
@@ -160,14 +159,20 @@ function colunaDaTabela(tabela: string, coluna: string): { tipo: string; nulo: b
         `deixar isto passar em silêncio devolveria "sem tipo" e o par passaria sem ler nada.`,
     );
   }
-  const linha = bloco.split("\n").find((l) => l.trimStart().startsWith(`"${coluna}" `));
+  const linha = bloco.split("\n").find((l) => {
+    const trimmed = l.trimStart();
+    return trimmed.startsWith(`"${coluna}" `) || new RegExp(`^${coluna}\\s+`, "i").test(trimmed);
+  });
   if (!linha) {
     throw new Error(
       `extrator de tipo: a coluna "${coluna}" não existe na tabela ${tabela} do baseline. ` +
         `Interface declarando campo que o banco não tem — ou a coluna mudou de nome.`,
     );
   }
-  const bruto = linha.trim().slice(coluna.length + 3).trim();
+  const bruto = linha
+    .trim()
+    .replace(new RegExp(`^(?:"${coluna}"|${coluna})\\s+`, "i"), "")
+    .trim();
   // O tipo termina antes da primeira palavra-chave de restrição. `DEFAULT` vem
   // depois do tipo em toda linha do baseline (`"uuid" DEFAULT "gen_random_uuid"()`).
   const corte = bruto.search(

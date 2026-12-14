@@ -241,16 +241,16 @@ describe("avisosDeSaldoDaIa no baseline", () => {
       [credRecente, "recente", "1 day"],
     ]) {
       await pool.query(
-        `insert into ai_provider_credentials (id, organization_id, provider, label, api_key_encrypted, api_key_iv,
+        `insert into platform_ai_credentials (id, provider, label, api_key_encrypted, api_key_iv,
                                               api_key_tag, api_key_last4, validated_at, created_at)
-         values ($1, $2, 'openai', $3, '\\x00', '\\x00', '\\x00', '0000', now() - $4::interval, now() - $4::interval)`,
-        [id, orgDuas, label, criada],
+         values ($1, 'openai', $2, '\\x00', '\\x00', '\\x00', '0000', now() - $3::interval, now() - $3::interval)`,
+        [id, label, criada],
       );
     }
     await pool.query(
-      `insert into ai_purpose_bindings (organization_id, purpose, provider, model_id, credential_id, is_enabled, updated_at)
-       values ($1, 'visao_de_imagem', 'openai', 'm', $2, true, now() - interval '1 day')`,
-      [orgDuas, credVinculo],
+      `insert into platform_ai_bindings (plan_id, purpose, provider, model_id, credential_id, is_enabled, updated_at)
+       values (null, 'visao_de_imagem', 'openai', 'm', $1, true, now() - interval '1 day')`,
+      [credVinculo],
     );
     await pool.query(
       `insert into contacts (id, organization_id, name, phone_number) values ($1, $2, 'c', '+5511900005323')`,
@@ -269,10 +269,6 @@ describe("avisosDeSaldoDaIa no baseline", () => {
     expect(await avisosDeSaldoDaIa(pool, orgDuas)).toContainEqual({ provider: "openai", atendimento: false });
   });
 
-  // Controle do escopo da regra acima: ela vale só para o clima. A visão de imagem
-  // ainda grava sem origem, e quando a credencial do vínculo não resolve o worker
-  // recua para o provedor da organização com o vínculo ligado
-  // (workers/media-derive-worker.ts). Essa falha é ATUAL e tem de avisar.
   it("falha de saldo da visão de imagem sem origem, no recuo para o provedor da organização, continua avisando", async () => {
     const orgVisao = "5a1d0000-0000-4000-8000-000000005317";
     await pool.query(
@@ -282,20 +278,16 @@ describe("avisosDeSaldoDaIa no baseline", () => {
       [orgVisao],
     );
     await pool.query(
-      `insert into ai_purpose_bindings (organization_id, purpose, provider, model_id, is_enabled, updated_at)
-       values ($1, 'visao_de_imagem', 'openrouter', 'qwen/qwen3.8-vl', true, now() - interval '1 day')`,
-      [orgVisao],
+      `insert into platform_ai_bindings (plan_id, purpose, provider, model_id, is_enabled, updated_at)
+       values (null, 'visao_de_imagem', 'openrouter', 'qwen/qwen3.8-vl', true, now() - interval '1 day')
+       on conflict (purpose) where plan_id is null do update
+         set provider = excluded.provider, model_id = excluded.model_id, credential_id = null, is_enabled = true, updated_at = excluded.updated_at`,
     );
     await erro(orgVisao, "openai", "visao_de_imagem", '{"message":"Insufficient Balance"}');
     const avisos = await avisosDeSaldoDaIa(pool, orgVisao);
     expect(avisos).toContainEqual({ provider: "openai", atendimento: false });
   });
 
-  // A origem `padrao` do gateway é "a chave da instalação atendeu": com o vínculo
-  // do clima ligado e a credencial dele sem decifrar, o clima recua para a chave
-  // Anthropic do `.env`. Se essa chave fica sem saldo, a falha é ATUAL. Gravada como
-  // `variavel_de_ambiente`, ela entrava no join do vínculo e saía pelo
-  // `b.purpose is null`; como `chave_da_instalacao`, cai no `else true` e avisa.
   it("falha de saldo do clima pela chave da instalação, com o vínculo ligado para outro provedor, continua avisando", async () => {
     const orgInstalacao = "5a1d0000-0000-4000-8000-000000005318";
     await pool.query(
@@ -305,9 +297,9 @@ describe("avisosDeSaldoDaIa no baseline", () => {
       [orgInstalacao],
     );
     await pool.query(
-      `insert into ai_purpose_bindings (organization_id, purpose, provider, model_id, is_enabled, updated_at)
-       values ($1, 'sentiment_classify', 'openrouter', 'qwen/qwen3.8', true, now() - interval '1 day')`,
-      [orgInstalacao],
+      `insert into platform_ai_bindings (plan_id, purpose, provider, model_id, is_enabled, updated_at)
+       values (null, 'sentiment_classify', 'openrouter', 'qwen/qwen3.8', true, now() - interval '1 day')
+       on conflict (purpose) where plan_id is null do update set provider = excluded.provider, model_id = excluded.model_id, is_enabled = true`,
     );
     await erro(orgInstalacao, "anthropic", "sentiment_classify", '{"message":"Insufficient Balance"}', {
       origem: "chave_da_instalacao",

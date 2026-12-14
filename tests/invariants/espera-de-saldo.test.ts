@@ -85,11 +85,11 @@ beforeAll(async () => {
     [CONVERSA, ORG, CONTATO, SESSAO],
   );
   await pool.query(
-    `insert into ai_provider_credentials
-       (id, organization_id, provider, label, api_key_encrypted, api_key_iv, api_key_tag, api_key_last4)
-     values ($1, $2, 'anthropic', 'chave', '\\x00'::bytea, '\\x00'::bytea, '\\x00'::bytea, 'AAAA')
+    `insert into platform_ai_credentials
+       (id, provider, label, api_key_encrypted, api_key_iv, api_key_tag, api_key_last4)
+     values ($1, 'anthropic', 'chave', '\\x00'::bytea, '\\x00'::bytea, '\\x00'::bytea, 'AAAA')
      on conflict (id) do nothing`,
-    [CREDENCIAL, ORG],
+    [CREDENCIAL],
   );
 });
 
@@ -101,7 +101,7 @@ afterEach(async () => {
 afterAll(async () => {
   await pool.query("delete from job_queue where organization_id = any($1)", [[ORG, OUTRA_ORG]]);
   await pool.query("delete from agent_inbox_items where organization_id = any($1)", [[ORG, OUTRA_ORG]]);
-  await pool.query("delete from ai_provider_credentials where id = $1", [CREDENCIAL]);
+  await pool.query("delete from platform_ai_credentials where id = $1", [CREDENCIAL]);
   await pool.query("delete from conversations where id = $1", [CONVERSA]);
   await pool.query("delete from channel_sessions where id = $1", [SESSAO]);
   await pool.query("delete from contacts where id = $1", [CONTATO]);
@@ -155,7 +155,7 @@ describe("o aviso na Central", () => {
         kind: "other",
         severity: "critical",
         title: "La IA se quedó sin saldo en el proveedor",
-        ref_kind: "ai_provider_credential",
+        ref_kind: "platform_ai_credential",
         ref_id: CREDENCIAL,
         status: "open",
       },

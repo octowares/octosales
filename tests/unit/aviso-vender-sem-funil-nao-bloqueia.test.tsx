@@ -129,7 +129,6 @@ function abrirEditor(v: Record<string, unknown> = versao(), locale?: string) {
         <AgentForm
           mode="edit"
           agent={AGENTE_ROW as never}
-          credentials={CREDENCIAIS as never}
           channelSessions={SESSOES as never}
           // Com rascunho vigente: sem ele o "Publicar" fica desabilitado por
           // "Sem rascunho para publicar", que não tem nada a ver com o aviso e

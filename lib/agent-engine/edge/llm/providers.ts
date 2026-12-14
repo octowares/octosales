@@ -6,7 +6,7 @@
 import { createAnthropic } from '@ai-sdk/anthropic';
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import { createOpenAI } from '@ai-sdk/openai';
-import type { LanguageModel } from 'ai';
+import { createGateway, type LanguageModel } from 'ai';
 import { MockLanguageModelV3 } from 'ai/test';
 
 import { PROVEDOR_POR_ASSINATURA } from '@/lib/ai/pontos/provedores';
@@ -43,6 +43,7 @@ export type ProviderRegistry = Record<
 const ANTHROPIC_ENDPOINT = 'https://api.anthropic.com';
 const OPENAI_ENDPOINT = 'https://api.openai.com';
 const GOOGLE_ENDPOINT = 'https://generativelanguage.googleapis.com';
+const VERCEL_AI_GATEWAY_ENDPOINT = 'https://ai-gateway.vercel.sh/v1';
 /**
  * A OpenRouter fala a API da OpenAI, então o provider `@ai-sdk/openai` conversa
  * com ela sem dependência nova — e os ids dela já vêm no formato
@@ -361,6 +362,14 @@ export function createDefaultRegistry(opts?: {
     opts?.openrouterPromptCache ?? process.env.OPENROUTER_PROMPT_CACHE?.trim().toLowerCase() !== 'off';
   const contain = (endpoint: string): typeof fetch => fetchDoProvedor(endpoint, extra);
   return {
+    vercel_ai_gateway: (apiKey, modelId, baseUrl) => {
+      const endpoint = baseUrl ?? VERCEL_AI_GATEWAY_ENDPOINT;
+      return createGateway({
+        apiKey,
+        baseURL: endpoint,
+        fetch: contain(endpoint),
+      }).languageModel(modelId);
+    },
     anthropic: (apiKey, modelId) =>
       createAnthropic({ apiKey, fetch: contain(ANTHROPIC_ENDPOINT) })(modelId),
     openai: (apiKey, modelId) => {

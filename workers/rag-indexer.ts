@@ -680,14 +680,14 @@ export async function processRagIndexer(row: EventRow): Promise<HandlerResult> {
       await marcarFonte(row.organization_id, fonte.id, {
         last_index_status: "sem_credencial",
         last_index_error:
-          "Falta uma chave de embedding para indexar. Cadastre uma chave OpenAI ou OpenRouter " +
-          "em IA › Credenciais e este material entra sozinho.",
+          "Falta uma chave global de embedding para indexar. Solicite ao administrador da plataforma que configure " +
+          "em Admin › IA Global e este material entra sozinho.",
       });
       await avisarNaCentral(
         row.organization_id,
         fonte,
         `"${fonte.name}" ainda não entrou na base de conhecimento`,
-        "Falta uma chave de embedding para preparar o material. Cadastre uma em IA › Credenciais " +
+        "Falta uma chave global de embedding para preparar o material. Peça ao administrador da plataforma que configure em Admin › IA Global " +
           "e a indexação recomeça sozinha — nada do que você enviou foi perdido.",
       );
       // `retry` e não `skipped`: o drain conta `skipped` como sucesso e marca o

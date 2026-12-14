@@ -97,8 +97,8 @@ export interface ChaveDaInstalacao {
  * nova e que hoje exige SSH.
  *
  * As credenciais de IA NÃO entram nesta leva, e o motivo é bom: elas já têm um
- * caminho próprio e mais rico (`ai_provider_credentials`, cifradas POR
- * ORGANIZAÇÃO, com escada de resolução). Duplicá-las aqui criaria duas respostas
+ * caminho próprio e mais rico (`platform_ai_credentials`, gerenciadas no
+ * painel do operador `/admin/ai`). Duplicá-las aqui criaria duas respostas
  * para "qual chave vale", que é como se cria um bug que ninguém consegue depurar.
  */
 /**

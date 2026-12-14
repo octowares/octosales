@@ -43,6 +43,7 @@ import { TEXTOS_ATALHOS_EXTERNOS } from "./atalhos-externos";
 import { TEXTOS_PROSPECCAO_ARQUIVO_DA_ABORDAGEM } from "./prospeccao-arquivo-da-abordagem";
 import { TEXTOS_CONTRATACAO } from "./contratacao";
 import { TEXTOS_MCP_AGENTES } from "./mcp-agentes";
+import { TEXTOS_IA_GLOBAL } from "./ia-global";
 import { TEXTOS_MCP_OAUTH } from "./mcp-oauth";
 import { TEXTOS_TABELA_DE_VALORES } from "./tabela-de-valores";
 import { TEXTOS_DO_MOTOR_GRAVADO } from "./motor-gravado";
@@ -25041,6 +25042,7 @@ export const DICIONARIO: Traducoes = {
     es: "No fue posible concluir la conexión directa. Inténtalo de nuevo.",
   },
   "Conexão via provedor intermediado": { es: "Conexión mediante proveedor intermediario" },
+  ...TEXTOS_IA_GLOBAL,
 };
 
 /**

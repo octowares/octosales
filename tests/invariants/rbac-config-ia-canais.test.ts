@@ -27,33 +27,13 @@ import {
  */
 
 const AGENTE_CONFIG = "eeeeeeee-1111-4000-8000-000000000001";
-const CRED_CONFIG = "eeeeeeee-2222-4000-8000-000000000001";
 
 function seedConfig(): void {
   sql(`
     insert into public.ai_agents (id, organization_id, name, system_prompt)
       values ('${AGENTE_CONFIG}', '${GOV_ORG}', 'Agente Config', 'PROMPT ORIGINAL')
       on conflict do nothing;
-    insert into public.ai_provider_credentials
-      (id, organization_id, provider, label, api_key_encrypted, api_key_iv, api_key_tag, api_key_last4)
-      values ('${CRED_CONFIG}', '${GOV_ORG}', 'anthropic', 'Chave principal',
-              '\\x01'::bytea, '\\x02'::bytea, '\\x03'::bytea, '9999')
-      on conflict do nothing;
   `);
-}
-
-/** SELECT como `authenticated`, devolvendo se o comando foi PERMITIDO. */
-function podeLer(userId: string, select: string): boolean {
-  try {
-    sql(`
-      set role authenticated;
-      select set_config('request.jwt.claims', '{"sub":"${userId}"}', false);
-      ${select}
-    `);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 beforeAll(() => {
@@ -123,47 +103,23 @@ describe("0150 — escrita de config de IA/canais exige admin", () => {
   });
 });
 
-describe("0150 — o segredo cifrado some da superfície do browser", () => {
-  // O SELECT foi revogado POR COLUNA: as três colunas do segredo saem, as doze
-  // que a view consome ficam. Por isso o que se mede aqui é o acesso à COLUNA,
-  // não à tabela — `select count(*)` continua permitido e não prova nada.
-  it("viewer NÃO lê api_key_encrypted", () => {
-    expect(
-      podeLer(GOV_VIEWER, `select api_key_encrypted from public.ai_provider_credentials;`),
-    ).toBe(false);
-  });
-
-  it("admin também NÃO lê api_key_encrypted — nenhum caminho de browser precisa dela", () => {
-    expect(
-      podeLer(GOV_ADMIN, `select api_key_encrypted from public.ai_provider_credentials;`),
-    ).toBe(false);
-  });
-
-  it("nem o iv nem o tag saem junto (o trio é o que decifra)", () => {
-    expect(podeLer(GOV_ADMIN, `select api_key_iv from public.ai_provider_credentials;`)).toBe(false);
-    expect(podeLer(GOV_ADMIN, `select api_key_tag from public.ai_provider_credentials;`)).toBe(
-      false,
-    );
-  });
-
-  it("CONTROLE POSITIVO: a view segura continua legível (é o que a tela consome)", () => {
-    expect(
-      podeLer(GOV_ADMIN, `select count(*) from public.ai_provider_credentials_safe;`),
-    ).toBe(true);
-  });
-
-  it("CONTROLE POSITIVO: as colunas não-sensíveis continuam legíveis na tabela base", () => {
-    expect(
-      podeLer(GOV_ADMIN, `select provider, label, api_key_last4 from public.ai_provider_credentials;`),
-    ).toBe(true);
-  });
-
-  it("CONTROLE POSITIVO: o servidor (service_role) continua lendo a tabela base", () => {
-    const out = sql(`
-      set role service_role;
-      select count(*) >= 1 from public.ai_provider_credentials where id = '${CRED_CONFIG}';
-    `);
-    expect(out.trim().endsWith("t")).toBe(true);
+describe("0150 — o segredo de IA global nunca é alcançável pelo browser", () => {
+  it("authenticated NÃO lê platform_ai_credentials nem platform_ai_credentials_safe", () => {
+    const tentativa = (select: string) => {
+      try {
+        sql(`
+          set role authenticated;
+          select set_config('request.jwt.claims', '{"sub":"${GOV_ADMIN}"}', false);
+          ${select}
+        `);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    expect(tentativa("select count(*) from public.platform_ai_credentials;")).toBe(false);
+    expect(tentativa("select count(*) from public.platform_ai_credentials_safe;")).toBe(false);
+    expect(tentativa("select count(*) from public.platform_ai_bindings;")).toBe(false);
   });
 });
 
@@ -207,7 +163,7 @@ describe("0150 — a dívida de RBAC não cresce", () => {
   it("as tabelas já corrigidas têm policy de escrita com fn_role_at_least", () => {
     const corrigidas = [
       "channel_sessions", "ai_agents", "ai_agent_versions", "ai_budgets",
-      "ai_routers", "ai_router_members", "ai_purpose_bindings", "ai_provider_credentials",
+      "ai_routers", "ai_router_members",
       // As quatro do acervo entraram na 0181, pelo mesmo motivo e no mesmo
       // formato: um `viewer` DELETAVA `ai_chunks` da própria organização
       // falando direto com o PostgREST, com o JWT dele.

@@ -185,7 +185,8 @@ const schema = z.object({
   WAHA_BYO_ENCRYPTION_KEY: required("WAHA_BYO_ENCRYPTION_KEY"),
   /**
    * AES-256-GCM key (32 bytes em base64) usada pra cifrar API keys em
-   * `ai_provider_credentials`. Em produção é obrigatória; em dev a default vazia
+   * Chave AES-256-GCM em hex (64 chars) para cifrar credenciais em `platform_ai_credentials`.
+   * Em produção é obrigatória; em dev a default vazia
    * é tolerada — `lib/crypto/aes_gcm.ts` lança se a key não bate em runtime.
    */
   AI_CRED_AES_KEY: required("AI_CRED_AES_KEY"),
@@ -767,17 +768,9 @@ if (env.NODE_ENV === "production") {
   }
 }
 
-// Este processo só conhece as chaves do AMBIENTE. As credenciais cadastradas em
-// IA › Credenciais moram no banco e são resolvidas mais tarde, no contexto da
-// organização; por isso ausência aqui nunca pode virar diagnóstico de "IA muda".
-// `OPENROUTER_API_KEY` entra na condição porque `resolveLanguageModel`
-// (lib/ai/gateway.ts) a trata como configuração válida no ambiente, assim como
-// gateway e Anthropic.
-// `OPENAI_API_KEY` entra pelo mesmo motivo, com a diferença que o aviso não
-// precisa esconder: ela atende os pontos do provedor que a ORGANIZAÇÃO escolheu
-// (é o último degrau de `resolverModeloDoPonto`, lib/ai/gateway-binding.ts).
-// Sem esta linha, uma instalação que responde pelo OpenAI lia no boot que
-// "nenhuma chave de IA" estava configurada — issue #1181.
+// Este processo só conhece as chaves do AMBIENTE. As credenciais globais
+// configuradas em Admin › IA Global › Chaves de IA moram no banco e são resolvidas em tempo de execução;
+// por isso ausência aqui nunca pode virar diagnóstico de "IA muda".
 if (
   !env.AI_GATEWAY_API_KEY &&
   !env.ANTHROPIC_API_KEY &&
@@ -787,31 +780,17 @@ if (
   console.warn(
     "[env] Nenhuma chave de IA configurada no ambiente " +
       "(AI_GATEWAY_API_KEY, ANTHROPIC_API_KEY, OPENROUTER_API_KEY ou OPENAI_API_KEY). " +
-      "Isto não prova que o agente está sem credencial: cada organização pode ter uma chave " +
-      "cadastrada em IA › Credenciais. A falta real só é conhecida quando a resolução completa " +
+      "Isto não prova que o agente está sem credencial: o operador da plataforma pode ter uma chave " +
+      "cadastrada em Admin › IA Global. A falta real só é conhecida quando a resolução completa " +
       "do turno não encontra chave em nenhum degrau.",
   );
 }
-// Este aviso ANUNCIAVA UM DESFECHO que o boot não tem como saber, e a correção
-// aqui é a mesma que o bloco de cima já pagou uma vez. Ele dizia "RAG embedding
-// unavailable" e "voice-note transcription is off" — as duas afirmações são
-// falsas numa instalação onde a organização cadastrou a chave PELA TELA:
-// o preparo de material resolve a chave por uma escada (ponto de IA →
-// credencial da organização → gateway → este env — `lib/ai/embeddings/chave.ts`),
-// e a transcrição já caía na credencial da org antes disso
-// (`workers/media-derive-worker.ts`).
-//
-// Quem lê um aviso de boot não consegue conferir o desfecho; ele acredita. E
-// acreditar em "está desligado" quando está ligado faz a pessoa ir cadastrar
-// uma chave que ela já tem — ou, pior, desistir do recurso. Então o aviso passou
-// a dizer só o que ESTE processo sabe: o que a variável é, e o que fazer se não
-// houver chave em lugar nenhum.
 if (!env.OPENAI_API_KEY) {
   console.warn(
     "[env] OPENAI_API_KEY ausente — ela é o ÚLTIMO degrau da escada de chave da OpenAI " +
-      "(preparo de material do acervo e transcrição de áudio). Se alguma organização já " +
-      "cadastrou a chave em IA › Credenciais, os dois seguem funcionando por ela; se não " +
-      "cadastrou nenhuma, ambos ficam parados até que alguém cadastre — pela tela ou aqui.",
+      "(preparo de material do acervo e transcrição de áudio). Se o operador já " +
+      "cadastrou a chave global em Admin › IA Global, os dois seguem funcionando por ela; se não " +
+      "cadastrou nenhuma, ambos ficam parados até que o operador cadastre ou configure no ambiente.",
   );
 }
 if (!env.IMPERSONATE_COOKIE_SECRET || env.IMPERSONATE_COOKIE_SECRET.length < 32) {

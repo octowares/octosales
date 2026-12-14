@@ -12,7 +12,6 @@
  * O documento nomeia o OPERADOR — e, quando ele publicou a política dele, é a
  * dele que vale.
  */
-import { env } from "@/lib/env";
 import { valorDaInstalacao } from "@/lib/instalacao/config";
 import { marcaDaSaida } from "@/lib/branding/saida";
 import { loadAuthUser, orgAtivaSemPortao } from "@/lib/auth/server";
@@ -336,7 +335,7 @@ export function clausulaDeTransferenciaInternacional(
   if (idsAtivos === null) {
     return (
       "Não foi possível confirmar agora, pelo banco desta instalação, quais provedores de " +
-      "inteligência artificial estão ativos; a lista corrente está em Agente de IA › Credenciais. " +
+      "inteligência artificial estão ativos; a configuração corrente é gerenciada pelo operador em Admin › IA Global. " +
       "O CRM e o banco ficam no servidor do operador, no Brasil. Você, como controlador, deve " +
       "indicar na sua política o mecanismo de transferência que adota (Resolução CD/ANPD nº 19/2024)."
     );
@@ -408,7 +407,7 @@ export async function provedoresAtivosDaInstalacao(
   ambiente: FonteDeAmbiente = process.env,
 ): Promise<string[] | null> {
   const { data, error } = await db
-    .from("ai_provider_credentials")
+    .from("platform_ai_credentials_safe")
     .select("provider")
     .eq("is_active", true)
     .not("validated_at", "is", null);

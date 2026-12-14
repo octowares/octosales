@@ -2,7 +2,6 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { CircleAlert } from "lucide-react";
-import Link from "next/link";
 
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
@@ -52,18 +51,10 @@ export function SaldoDaIaBanner() {
           {" ("}{nomes.join(", ")}{"). "}
           {atendimento && t("Enquanto isso, responda pelo Inbox.")}
           {" "}{podeAbrirProvedores
-            ? t("Recarregue o saldo na conta do provedor.")
+            ? t("Avise o administrador da plataforma para recarregar o saldo do provedor.")
             : t("Avise quem administra o CRM.")}
         </span>
       </div>
-      {podeAbrirProvedores && (
-        <Link
-          href="/app/ai/providers"
-          className="rounded-md border border-current px-3 py-1 font-medium hover:bg-black/5 dark:hover:bg-white/10"
-        >
-          {t("Ver provedores de IA")}
-        </Link>
-      )}
     </div>
   );
 }

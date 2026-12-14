@@ -48,11 +48,20 @@ function poolFalso(bindings: Record<string, LinhaDeBinding> = {}) {
     if (sql.includes("settings->'llm'")) {
       return { rows: [{ llm: { provider: "anthropic", default_model: "claude-padrao-da-org" } }] };
     }
-    if (sql.includes("from ai_purpose_bindings")) {
-      const b = bindings[String(params[1])];
-      return { rows: b && b.is_enabled ? [b] : [] };
+    if (sql.includes("from public.platform_ai_bindings")) {
+      const purposes = Array.isArray(params[0]) ? params[0].map(String) : [];
+      const rows = purposes
+        .map((p) => bindings[p])
+        .filter((b): b is LinhaDeBinding => Boolean(b && b.is_enabled))
+        .map((b, idx) => ({
+          id: `binding-${idx}`,
+          plan_id: null,
+          updated_at: "2026-10-01T00:00:00Z",
+          ...b,
+        }));
+      return { rows };
     }
-    if (sql.includes("from ai_provider_credentials")) return { rows: [] };
+    if (sql.includes("from public.platform_ai_credentials")) return { rows: [] };
     if (sql.includes("insert into llm_calls")) {
       linhas.push(params);
       return { rows: [{ id: "call-1" }] };

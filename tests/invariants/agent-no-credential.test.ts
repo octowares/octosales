@@ -169,7 +169,7 @@ describe("4B — turno sem credencial NENHUMA (nem env, nem BYOK)", () => {
     // 1. erro CLARO e instrutivo (nunca stack críptico)
     expect(turnError).not.toBeNull();
     expect(turnError!.message).toMatch(/credencial LLM/);
-    expect(turnError!.message).toMatch(/ai_provider_credentials|ANTHROPIC_API_KEY/);
+    expect(turnError!.message).toMatch(/platform_ai_credentials|ANTHROPIC_API_KEY/);
 
     // 2. job dead (max_attempts=1), com o erro gravado
     const { rows: jobs } = await pool.query(

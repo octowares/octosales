@@ -6,6 +6,7 @@
  * with a stable error code, and unknown errors to 500.
  */
 import { chaveDePlataforma } from "@/lib/ai/runtime/agent";
+import { temCredencialAtivaDaPlataforma } from "@/lib/ai/plataforma/credenciais";
 import { audit } from "@/lib/audit";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { PUBLISH_ERROR_CODES, type PublishErrorCode } from "./validation";
@@ -52,21 +53,36 @@ export async function publishAgentVersion(
 ): Promise<PublishResult> {
   const { data: version, error: readError } = await admin
     .from("ai_agent_versions")
-    .select("provider,credential_id,handoff_legal_enabled")
+    .select("provider,handoff_legal_enabled")
     .eq("organization_id", params.orgId)
     .eq("agent_id", params.agentId)
     .eq("id", params.versionId)
     .maybeSingle();
   if (readError || !version)
     return { ok: false, code: "version_not_found", message: "version_not_found" };
-  const platform = version.credential_id === null;
-  if (platform && !chaveDePlataforma(version.provider))
+
+  let temCredencial = Boolean(
+    chaveDePlataforma(version.provider) || chaveDePlataforma("vercel_ai_gateway"),
+  );
+  if (!temCredencial) {
+    try {
+      temCredencial =
+        (await temCredencialAtivaDaPlataforma({ admin, provider: version.provider })) ||
+        (await temCredencialAtivaDaPlataforma({ admin, provider: "vercel_ai_gateway" }));
+    } catch {
+      temCredencial = false;
+    }
+  }
+  if (!temCredencial) {
     return { ok: false, code: "credential_missing", message: "credential_missing" };
+  }
+
   const { data, error } = await admin.rpc("fn_publish_ai_agent_version", {
     p_org_id: params.orgId,
     p_agent_id: params.agentId,
     p_version_id: params.versionId,
-    ...(params.expectedProvenance ? { p_platform_credential_verified: platform, p_expected_provenance: params.expectedProvenance } : platform ? { p_platform_credential_verified: true } : {}),
+    p_platform_credential_verified: true,
+    ...(params.expectedProvenance ? { p_expected_provenance: params.expectedProvenance } : {}),
   });
 
   if (error) {

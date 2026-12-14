@@ -1,5 +1,0 @@
-ts	id	event	commit	hash	note	result
-2026-12-13T13:34:19Z	meta-social-security	add	a698206c2e	c65fd7dc454a469e	Direct Meta Social OAuth state/binding, signed_request HMAC verification, direct door activation, and webhook message/echo/reaction normalization fail closed on tampering and normalize IG/Messenger events faithfully.	unchecked
-2026-12-13T13:34:19Z	meta-social-security	run	a698206c2e	c65fd7dc454a469e	exit 0, 1.3 s	holds
-2026-12-13T13:39:08Z	meta-social-security	run	a698206c2e	c65fd7dc454a469e	exit 0, 1.3 s	holds
-2026-12-13T13:57:37Z	meta-social-security	run	a698206c2e	c65fd7dc454a469e	exit 0, 1.3 s	holds
