@@ -3,3 +3,7 @@ ts	id	event	commit	hash	note	result
 2026-12-13T13:34:19Z	meta-social-security	run	a698206c2e	c65fd7dc454a469e	exit 0, 1.3 s	holds
 2026-12-13T13:39:08Z	meta-social-security	run	a698206c2e	c65fd7dc454a469e	exit 0, 1.3 s	holds
 2026-12-13T13:57:37Z	meta-social-security	run	a698206c2e	c65fd7dc454a469e	exit 0, 1.3 s	holds
+2026-12-14T01:01:31Z	meta-social-security	run	417ca65ca6	dc446713c189d1e2	exit 0, 0.9 s	holds
+2026-12-14T01:01:32Z	meta-social-security	sync	417ca65ca6	dc446713c189d1e2	verified git diff a698206c2e..HEAD in lib/channels/social/direct/* and re-ran check-meta-social.ts (BOUNDED pass)	holds
+2026-12-14T01:02:03Z	global-ai-core	add	417ca65ca6	86a8bbb1e13ec4f0	Platform AI routing strictly enforces plan_purpose > plan_default > global_purpose > global_default precedence on enabled rows, preserves all declarative guardrails, isolates AES-GCM secrets, and keeps tenant BYOK retired.	unchecked
+2026-12-14T01:02:03Z	global-ai-core	run	417ca65ca6	86a8bbb1e13ec4f0	exit 0, 1 s	holds
